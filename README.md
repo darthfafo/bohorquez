@@ -13,6 +13,7 @@ Prototipo jugable del **Capítulo 1: Cádiz, 1620**.
 | E / Espacio | Hablar, usar, avanzar diálogo |
 | Shift | Caminar despacio |
 | 1–4 / Tab | Pestañas: Controles, Mapa, Objetivos, Inventario (Esc cierra) |
+| G | Gráficos: HD (por defecto) o retro DS pixelado |
 | *Celular:* mantener y deslizar | Mover (joystick donde apoyás el dedo) |
 | *Celular:* toque corto | Hablar, usar, avanzar; tocar una opción la elige |
 | Enter | Empezar |
