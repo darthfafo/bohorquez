@@ -3,6 +3,25 @@
 <head>
 <meta charset="utf-8">
 <title>Bohórquez: El Inca del Tucumán</title>
+<meta name="description" content="Aventura 3D de exploración sobre Pedro Chamijo, el pícaro andaluz que terminó coronado Inca en los valles calchaquíes. Capítulo 1: Cádiz, 1620. Se juega en el navegador, también en el celu.">
+<meta name="theme-color" content="#2b1d12">
+<!-- Vista previa al compartir (WhatsApp, Telegram, X, Facebook…) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bohórquez">
+<meta property="og:locale" content="es_AR">
+<meta property="og:url" content="https://darthfafo.github.io/bohorquez/">
+<meta property="og:title" content="Bohórquez: El Inca del Tucumán">
+<meta property="og:description" content="Cádiz, 1620. Ayudá a Pedro Chamijo a colarse en la galeona rumbo a las Indias. Aventura 3D para jugar en el navegador.">
+<meta property="og:image" content="https://darthfafo.github.io/bohorquez/og.jpg">
+<meta property="og:image:secure_url" content="https://darthfafo.github.io/bohorquez/og.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Pedro Chamijo en el muelle de Cádiz, al atardecer, mirando la galeona con velas de la cruz de Borgoña">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bohórquez: El Inca del Tucumán">
+<meta name="twitter:description" content="Cádiz, 1620. Ayudá a Pedro Chamijo a colarse en la galeona rumbo a las Indias.">
+<meta name="twitter:image" content="https://darthfafo.github.io/bohorquez/og.jpg">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -49,6 +68,21 @@
   #overlay h1 { margin: 0; font-size: calc(var(--s) * 22px); letter-spacing: 1px; color: #f6d36b; }
   #overlay h2 { margin: calc(var(--s) * 2px) 0 0; font-size: calc(var(--s) * 8px); font-weight: 400; }
   #overlay p { margin: calc(var(--s) * 3px) 0 0; font-size: calc(var(--s) * 7px); }
+  /* ---- ?og: escena fija para generar la imagen de vista previa (og.jpg) ---- */
+  body.og #ds { position: fixed; inset: 0; padding: 0; border-radius: 0; box-shadow: none; }
+  body.og .screen { width: 100vw; height: 100vh; border: 0; border-radius: 0; }
+  body.og #hud, body.og #overlay, body.og #hint { display: none !important; }
+  #og { display: none; }
+  body.og #og { display: flex; position: fixed; inset: 0; z-index: 30; pointer-events: none; align-items: center;
+    background: linear-gradient(90deg, #1a0f08f2 0%, #1a0f08d0 34%, #1a0f0800 62%); }
+  #og .t { margin-left: 64px; color: #f3e9cf; text-shadow: 0 3px 0 #000, 0 0 18px #000; }
+  #og .cap { font-size: 22px; letter-spacing: 0.32em; color: #e0a24a; text-transform: uppercase; }
+  #og h1 { margin: 18px 0 0; font-size: 104px; line-height: 0.95; color: #f6d36b; letter-spacing: 2px; }
+  #og h2 { margin: 8px 0 0; font-size: 40px; font-weight: 400; }
+  #og .line { width: 120px; height: 4px; background: #b2241c; margin: 26px 0 22px; box-shadow: 0 2px 0 #000; }
+  #og p { margin: 0; font-size: 25px; max-width: 520px; line-height: 1.3; color: #eadcb8; }
+  #og .play { margin-top: 26px; display: inline-block; font-size: 24px; font-weight: 700; color: #2b1d12; background: #f6d36b;
+    padding: 8px 20px; border-radius: 6px; text-shadow: none; box-shadow: 0 4px 0 #8a5a1a, 0 6px 16px #0008; }
   body.touch { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #overlay p.small { font-size: calc(var(--s) * 6px); opacity: 0.85; }
   /* ---- HUD: pestañas, fama, objetivo y minimapa ---- */
@@ -164,6 +198,9 @@
     <div id="fade"></div>
   </div>
 </div>
+<div id="og"><div class="t"><div class="cap">Capítulo 1 · Cádiz, 1620</div><h1>BOHÓRQUEZ</h1><h2>El Inca del Tucumán</h2><div class="line"></div>
+  <p>Un pícaro andaluz, una galeona rumbo a las Indias y la historia del hombre que se hizo coronar Inca.</p>
+  <div class="play">▶ Jugá en el navegador</div></div></div>
 <div id="joy"><i></i></div>
 
 <script type="module">
@@ -171,13 +208,16 @@ import * as THREE from 'three';
 
 /* ================= Escala tipo DS ================= */
 // Gráficos: «hd» dibuja el 3D a la resolución real de la pantalla, con sombras; «retro» lo dibuja a 256 píxeles de ancho, como la DS
-let GFX = localStorage.getItem('bohorquez.graficos') === 'retro' ? 'retro' : 'hd';
+const OG = new URLSearchParams(location.search).has('og');
+if (OG) document.body.classList.add('og');
+let GFX = OG ? 'hd' : localStorage.getItem('bohorquez.graficos') === 'retro' ? 'retro' : 'hd';
 document.body.classList.toggle('retro', GFX === 'retro');
 const TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches;
 if (TOUCH) document.body.classList.add('touch');
 // Una sola pantalla. En compu, 4:3 como la DS; en el celular se estira para ocupar toda la pantalla (vertical o apaisada).
 let W = 256, H = 192;
 function fit() {
+  if (OG) { renderer.setSize(innerWidth * devicePixelRatio, innerHeight * devicePixelRatio, false); camera.aspect = innerWidth / innerHeight; camera.fov = 36; camera.updateProjectionMatrix(); return; }
   const w = innerWidth - (TOUCH ? 0 : 24), h = innerHeight - (TOUCH ? 0 : 24);
   W = TOUCH && h > w ? 208 : 256; // celular vertical: menos píxeles de ancho = todo más grande
   H = TOUCH ? Math.round(Math.max(144, Math.min(560, W * h / w))) : 192;
@@ -1375,7 +1415,9 @@ function step() {
   if (nearest) hintEl.textContent = (TOUCH ? '👆 ' : 'E: ') + (nearest.npc ? (nearest.npc === alguacil ? '¡Cuidado!' : 'Hablar con ' + nearest.npc.name) : nearest.item.label);
 
   // cámara
-  if (S.mode === 'title' || S.mode === 'plate') {
+  if (OG) {
+    camPos.set(...ogScene.cam); camLook.set(...ogScene.look);
+  } else if (S.mode === 'title' || S.mode === 'plate') {
     const [cp, cl] = CH.titleCam(t); camPos.set(...cp); camLook.set(...cl);
   } else if (S.mode === 'sail' || S.mode === 'end') {
     // la galeona zarpa desde su amarre (z = -31) mar adentro
@@ -1391,9 +1433,28 @@ function step() {
   }
   camera.position.copy(camPos); camera.lookAt(camLook); camera.updateMatrixWorld();
   if (GFX === 'hd') { sun.target.position.set(camLook.x, 0, camLook.z); sun.position.set(camLook.x - 12, 24, camLook.z + 10); }
+  if (OG) { sun.target.position.set(...ogScene.look); sun.position.set(ogScene.look[0] + ogScene.sun[0], ogScene.sun[1], ogScene.look[2] + ogScene.sun[2]); }
   updateOcclusion(dt);
   renderer.render(scene, camera);
   hudAcc += dt; if (hudAcc > 1 / 15) { updateHud(hudAcc); hudAcc = 0; }
+}
+// Escena de la vista previa: Pedro en el espigón mirando la galeona, al atardecer
+const ogScene = { cam: [-11, 5.2, -12.5], look: [0, 4.6, -31], sun: [-22, 11, 16] };
+if (OG) {
+  overlay.innerHTML = ''; S.mode = 'og';
+  // cielo de atardecer: degradé de violeta a naranja, con el resplandor del sol sobre el horizonte
+  const sky = document.createElement('canvas'); sky.width = 512; sky.height = 256; const sg = sky.getContext('2d');
+  const gr = sg.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#5b4d84'); gr.addColorStop(0.32, '#c27a7a'); gr.addColorStop(0.55, '#f2a868'); gr.addColorStop(0.7, '#ffd391');
+  sg.fillStyle = gr; sg.fillRect(0, 0, 512, 256);
+  const glow = sg.createRadialGradient(455, 150, 4, 455, 150, 150); glow.addColorStop(0, '#fff4d0'); glow.addColorStop(0.12, '#ffe2a0cc'); glow.addColorStop(1, '#ffd39100');
+  sg.fillStyle = glow; sg.fillRect(0, 0, 512, 256);
+  const skyT = new THREE.CanvasTexture(sky); skyT.colorSpace = THREE.SRGBColorSpace; scene.background = skyT;
+  scene.fog.color.set(0xf3b67c); scene.fog.near = 30; scene.fog.far = 95;
+  hideNpc(centinela);
+  hemi.color.set(0xffd9a8); hemi.groundColor.set(0x6a4a3a); hemi.intensity = 1.05; sun.color.set(0xffb468); sun.intensity = 2.6;
+  pedro.position.set(0.9, 0, -25.4); faceTo(pedro, 7.2, -31);
+  scene.traverse((o) => { if (o.isSprite) o.material.visible = false; });
+  window.ogScene = ogScene;
 }
 scene.traverse((o) => { if (!o.isMesh) return; const m = [].concat(o.material)[0];
   if (m.isMeshBasicMaterial || m.transparent) return; o.castShadow = o !== water; o.receiveShadow = true; });
