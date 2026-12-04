@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Bohórquez — Capítulo 1: Cádiz, 1620</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --s: 2; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #1d1b22; color: #e9dcb8;
+    font-family: "Pixelify Sans", monospace; overflow: hidden; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+  #ds { background: linear-gradient(#3a3640, #2a2730); padding: calc(var(--s) * 6px);
+    border-radius: calc(var(--s) * 8px); box-shadow: 0 10px 40px #000a, inset 0 1px 0 #fff2; }
+  .screen { position: relative; width: calc(var(--s) * 256px); height: calc(var(--s) * 192px);
+    background: #000; border: calc(var(--s) * 2px) solid #111; border-radius: 2px; overflow: hidden; }
+  .screen canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .hinge { height: calc(var(--s) * 12px); margin: calc(var(--s) * 3px) calc(var(--s) * -6px);
+    background: linear-gradient(#1f1d24, #34313b 50%, #1f1d24); }
+  #dialog { position: absolute; left: 3%; right: 3%; bottom: 4%; min-height: 31%;
+    background: #f3e9cfee; color: #2b1d12; border: calc(var(--s) * 2px) solid #5a3d22;
+    box-shadow: 0 0 0 calc(var(--s) * 1px) #f3e9cf; border-radius: calc(var(--s) * 3px);
+    padding: calc(var(--s) * 4px) calc(var(--s) * 6px); font-size: calc(var(--s) * 7.5px);
+    line-height: 1.25; display: none; }
+  #dialog .who { position: absolute; top: calc(var(--s) * -9px); left: calc(var(--s) * 6px);
+    background: #5a3d22; color: #f3e9cf; padding: 0 calc(var(--s) * 4px); font-weight: 700;
+    border-radius: calc(var(--s) * 2px); font-size: calc(var(--s) * 7px); }
+  #dialog .choices div { padding-left: calc(var(--s) * 8px); }
+  #dialog .choices div.sel { background: #5a3d2233; }
+  #dialog .choices div.sel::before { content: "▶"; position: absolute; margin-left: calc(var(--s) * -8px); }
+  #dialog .more { position: absolute; right: calc(var(--s) * 5px); bottom: calc(var(--s) * 2px);
+    animation: blink 0.8s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #hint { position: absolute; right: 2%; top: 3%; background: #000a; color: #fff;
+    padding: calc(var(--s) * 1px) calc(var(--s) * 4px); font-size: calc(var(--s) * 6.5px);
+    border-radius: calc(var(--s) * 2px); display: none; }
+  #fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+  #overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; text-align: center; color: #f3e9cf; text-shadow: 0 2px 0 #000, 0 0 8px #000;
+    pointer-events: none; }
+  #overlay h1 { margin: 0; font-size: calc(var(--s) * 22px); letter-spacing: 1px; color: #f6d36b; }
+  #overlay h2 { margin: calc(var(--s) * 2px) 0 0; font-size: calc(var(--s) * 8px); font-weight: 400; }
+  #overlay p { margin: calc(var(--s) * 3px) 0 0; font-size: calc(var(--s) * 7px); }
+  #help { font-size: 13px; opacity: 0.7; text-align: center; }
+  kbd { background: #e9dcb8; color: #2b1d12; border-radius: 3px; padding: 0 5px; font-family: inherit; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }</script>
+</head>
+<body>
+<div id="ds">
+  <div class="screen" id="topWrap">
+    <canvas id="top"></canvas>
+    <div id="overlay"></div>
+    <div id="hint"></div>
+    <div id="dialog"><span class="who"></span><div class="text"></div><div class="choices"></div><span class="more">▼</span></div>
+    <div id="fade"></div>
+  </div>
+  <div class="hinge"></div>
+  <div class="screen" id="botWrap"><canvas id="bot" width="512" height="384"></canvas></div>
+</div>
+<div id="help"><kbd>WASD</kbd>/<kbd>flechas</kbd> mover · <kbd>E</kbd>/<kbd>Espacio</kbd> hablar, usar, avanzar · <kbd>Shift</kbd> caminar despacio · <kbd>Enter</kbd> empezar</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ================= Escala tipo DS ================= */
+function fit() {
+  const s = Math.max(1, Math.min(Math.floor((innerHeight - 70) / (192 * 2 + 36)), Math.floor((innerWidth - 30) / 268)));
+  document.documentElement.style.setProperty('--s', s);
+}
+addEventListener('resize', fit); fit();
+
+/* ================= Utilidades ================= */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+let seed = 1337;
+const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+/* ================= Audio (blips) ================= */
+let actx = null;
+function blip(freq = 600, dur = 0.04, type = 'square', vol = 0.04) {
+  try {
+    actx = actx || new AudioContext();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq; g.gain.value = vol;
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+    o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
+  } catch (e) {}
+}
+const sfx = {
+  talk: () => blip(520 + Math.random() * 80, 0.03),
+  pick: () => { blip(660, 0.08); setTimeout(() => blip(990, 0.12), 80); },
+  good: () => { blip(523, 0.1); setTimeout(() => blip(659, 0.1), 100); setTimeout(() => blip(784, 0.18), 200); },
+  bad: () => { blip(220, 0.15, 'sawtooth'); setTimeout(() => blip(160, 0.25, 'sawtooth'), 140); },
+  push: () => blip(110, 0.08, 'triangle', 0.08),
+};
+
+/* ================= Renderer 256x192 ================= */
+const W = 256, H = 192;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('top'), antialias: false });
+renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 140);
+const DAY = { sky: 0x9fd3f2, fog: 0xbfe0f0, hemi: 1.6, dir: 1.9, dirC: 0xfff1d6 };
+const NIGHT = { sky: 0x0b1230, fog: 0x101a3a, hemi: 0.35, dir: 0.25, dirC: 0x7f9cff };
+scene.background = new THREE.Color(DAY.sky);
+scene.fog = new THREE.Fog(DAY.fog, 24, 52);
+const hemi = new THREE.HemisphereLight(0xfff6e8, 0x9a7a55, DAY.hemi); scene.add(hemi);
+const sun = new THREE.DirectionalLight(DAY.dirC, DAY.dir); sun.position.set(-6, 12, 5); scene.add(sun);
+
+/* ================= Texturas pixel ================= */
+function tex(w, h, fn, rx = 1, ry = 1) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); fn(g, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(rx, ry);
+  return t;
+}
+const shade = (hex, k) => { const c = new THREE.Color(hex); c.multiplyScalar(k); return '#' + c.getHexString(); };
+function noise(g, w, h, base, amt = 0.08, n = 60) {
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < n; i++) { g.fillStyle = shade(base, 1 + (rnd() - 0.5) * amt * 2); g.fillRect(rnd() * w | 0, rnd() * h | 0, 1 + (rnd() * 2 | 0), 1); }
+}
+const T = {
+  cobble: tex(32, 32, (g) => { g.fillStyle = '#8f8068'; g.fillRect(0, 0, 32, 32);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const o = (y % 2) * 4;
+      g.fillStyle = shade('#c4b393', 0.85 + rnd() * 0.25); g.fillRect((x * 8 + o) % 32 + 1, y * 8 + 1, 6, 6); } }, 1, 1),
+  plank: tex(16, 16, (g) => { noise(g, 16, 16, '#9a6a3c', 0.12, 40); g.fillStyle = '#5e3c1e';
+    for (let y = 3; y < 16; y += 4) g.fillRect(0, y, 16, 1); g.fillStyle = '#3a2512'; g.fillRect(2, 1, 1, 1); g.fillRect(12, 9, 1, 1); }),
+  wall: tex(16, 16, (g) => noise(g, 16, 16, '#f4efe2', 0.04, 30)),
+  window: tex(16, 16, (g) => { noise(g, 16, 16, '#f4efe2', 0.04, 30); g.fillStyle = '#2a7a55'; g.fillRect(3, 4, 2, 7); g.fillRect(11, 4, 2, 7);
+    g.fillStyle = '#26232e'; g.fillRect(5, 4, 6, 7); g.fillStyle = '#4a3a2a'; g.fillRect(4, 11, 8, 1); }),
+  ochre: tex(16, 16, (g) => { noise(g, 16, 16, '#e7c98a', 0.06, 30); g.fillStyle = '#a6813f'; g.fillRect(0, 15, 16, 1); }),
+  ochreWin: tex(16, 16, (g) => { noise(g, 16, 16, '#e7c98a', 0.06, 30); g.fillStyle = '#5a3a20'; g.fillRect(5, 3, 6, 9);
+    g.fillStyle = '#2b2232'; g.fillRect(6, 4, 4, 7); g.fillStyle = '#c9a25a'; g.fillRect(4, 12, 8, 1); }),
+  roof: tex(16, 16, (g) => { noise(g, 16, 16, '#e8dcc3', 0.05, 20); }),
+  sand: tex(16, 16, (g) => noise(g, 16, 16, '#d6c08a', 0.1, 60)),
+  water: tex(32, 32, (g) => { g.fillStyle = '#2d6aa3'; g.fillRect(0, 0, 32, 32);
+    for (let i = 0; i < 18; i++) { g.fillStyle = rnd() < 0.5 ? '#4a8cc4' : '#24598c'; g.fillRect(rnd() * 32 | 0, rnd() * 32 | 0, 3 + (rnd() * 4 | 0), 1); } }, 40, 40),
+  crate: tex(16, 16, (g) => { g.fillStyle = '#b07a42'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#6e4622';
+    g.fillRect(0, 0, 16, 2); g.fillRect(0, 14, 16, 2); g.fillRect(0, 0, 2, 16); g.fillRect(14, 0, 2, 16);
+    for (let i = 2; i < 14; i++) { g.fillRect(i, i, 1, 1); g.fillRect(15 - i, i, 1, 1); } }),
+  hull: tex(16, 16, (g) => { noise(g, 16, 16, '#5e3b20', 0.12, 40); g.fillStyle = '#3b2412'; for (let y = 1; y < 16; y += 3) g.fillRect(0, y, 16, 1); }),
+  sail: tex(32, 32, (g) => { noise(g, 32, 32, '#efe5c9', 0.05, 40); g.strokeStyle = '#b2241c'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(5, 5); g.lineTo(27, 27); g.moveTo(27, 5); g.lineTo(5, 27); g.stroke();
+    g.fillStyle = '#b2241c'; for (let i = 0; i < 5; i++) { g.fillRect(8 + i * 4, 8 + i * 4 - 3, 2, 2); g.fillRect(22 - i * 4, 8 + i * 4 - 3, 2, 2); } }),
+  awning: tex(16, 16, (g) => { for (let x = 0; x < 16; x += 4) { g.fillStyle = (x / 4) % 2 ? '#f3ead2' : '#b8382e'; g.fillRect(x, 0, 4, 16); } }),
+  awningB: tex(16, 16, (g) => { for (let x = 0; x < 16; x += 4) { g.fillStyle = (x / 4) % 2 ? '#f3ead2' : '#2f6a9e'; g.fillRect(x, 0, 4, 16); } }),
+  door: tex(16, 32, (g) => { g.fillStyle = '#5a3418'; g.fillRect(0, 0, 16, 32); g.fillStyle = '#3c2210';
+    g.fillRect(7, 0, 2, 32); for (let y = 6; y < 32; y += 8) g.fillRect(0, y, 16, 1); g.fillStyle = '#c9a25a'; g.fillRect(5, 17, 1, 2); g.fillRect(10, 17, 1, 2); }),
+  page: tex(16, 16, (g) => { g.fillStyle = '#f6ecd0'; g.fillRect(1, 0, 14, 16); g.fillStyle = '#6a5a48';
+    for (let y = 3; y < 14; y += 2) g.fillRect(3, y, 6 + (rnd() * 5 | 0), 1); }),
+};
+
+const matCache = new Map();
+function lam(o) { return new THREE.MeshLambertMaterial({ flatShading: true, ...o }); }
+function col(c) { if (!matCache.has(c)) matCache.set(c, lam({ color: c })); return matCache.get(c); }
+function texMat(t, rx = 1, ry = 1, extra = {}) { const tt = t.clone(); tt.repeat.set(rx, ry); tt.needsUpdate = true; return lam({ map: tt, ...extra }); }
+function boxGeo(w, h, d, tile = 2) {
+  const g = new THREE.BoxGeometry(w, h, d); const uv = g.attributes.uv;
+  const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * dims[f][0] / tile, uv.getY(k) * dims[f][1] / tile); }
+  return g;
+}
+function mesh(geo, mat, x = 0, y = 0, z = 0, parent = scene) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; }
+
+/* ================= Colisiones ================= */
+const colliders = [];
+function addCol(x0, z0, x1, z1, view = true) { const c = { x0, z0, x1, z1, view, off: false }; colliders.push(c); return c; }
+function collide(p, r) {
+  for (let pass = 0; pass < 2; pass++) for (const c of colliders) {
+    if (c.off) continue;
+    const cx = clamp(p.x, c.x0, c.x1), cz = clamp(p.z, c.z0, c.z1);
+    const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
+    if (d2 < r * r) {
+      if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; }
+      else { const l = p.x - c.x0, rr = c.x1 - p.x, t = p.z - c.z0, b = c.z1 - p.z, m = Math.min(l, rr, t, b);
+        if (m === l) p.x = c.x0 - r; else if (m === rr) p.x = c.x1 + r; else if (m === t) p.z = c.z0 - r; else p.z = c.z1 + r; }
+    }
+  }
+}
+function segHits(ax, az, bx, bz, c) {
+  let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
+  for (const [p, d, lo, hi] of [[ax, dx, c.x0, c.x1], [az, dz, c.z0, c.z1]]) {
+    if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return false; }
+    else { let ta = (lo - p) / d, tb = (hi - p) / d; if (ta > tb) [ta, tb] = [tb, ta];
+      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) return false; }
+  }
+  return true;
+}
+
+/* ================= Mundo: Cádiz, 1620 ================= */
+const mapRects = []; // para el minimapa: {x0,z0,x1,z1,c}
+const WORLD = { x0: -28, x1: 26, z0: -40, z1: 20 };
+
+// Agua
+const waterTex = T.water;
+const water = mesh(new THREE.PlaneGeometry(220, 220), lam({ map: waterTex }), 0, -0.7, -60);
+water.rotation.x = -Math.PI / 2;
+// Tierra (losa) y empedrado
+mesh(boxGeo(60, 1.2, 46, 2), [texMat(T.sand, 1, 1), texMat(T.sand, 1, 1), texMat(T.cobble), col(0x6b5a40), texMat(T.sand), texMat(T.sand)], -1, -0.6, -1);
+// Muelle de tablas sobre la costa
+mesh(new THREE.BoxGeometry(60, 0.06, 11), texMat(T.plank, 30, 6), -1, 0.03, -18.5);
+// Malecón: borde de piedra
+mesh(boxGeo(60, 1.4, 0.6, 1), col(0x9b8b6e), -1, -0.45, -24.1);
+// Espigón (pier)
+mesh(boxGeo(4, 1.2, 13, 2), [col(0x5e3c1e), col(0x5e3c1e), texMat(T.plank), col(0x5e3c1e), col(0x5e3c1e), col(0x5e3c1e)], 0, -0.57, -30.5);
+for (let z = -36; z <= -25; z += 2.5) for (const x of [-1.8, 1.8]) mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.6, 5), col(0x4a2e16), x, -0.6, z);
+mapRects.push({ x0: -2, z0: -37, x1: 2, z1: -24, c: '#a0703c' });
+
+// Límites del mapa y agua
+addCol(-40, -80, -2, -24, false); addCol(2, -80, 40, -32, false); addCol(2, -30, 40, -24, false); addCol(4.5, -32, 40, -30, false);
+addCol(-2, -80, 2, -37, false);
+addCol(-40, -80, WORLD.x0, 40, false); addCol(WORLD.x1, -80, 40, 40, false); addCol(-40, WORLD.z1, 40, 40, false);
+
+// Edificios
+function building(x0, z0, x1, z1, h, o = {}) {
+  const w = x1 - x0, d = z1 - z0, wallM = texMat(o.ochre ? T.ochreWin : T.window, 1, 1), plain = texMat(o.ochre ? T.ochre : T.wall);
+  const g = boxGeo(w, h, d, 2);
+  const m = mesh(g, [wallM, wallM, texMat(T.roof), plain, wallM, wallM], (x0 + x1) / 2, h / 2, (z0 + z1) / 2);
+  // pretil de la azotea
+  const cap = o.ochre ? 0xd9b46f : 0xe9e1cf;
+  mesh(new THREE.BoxGeometry(w + 0.2, 0.25, d + 0.2), col(cap), (x0 + x1) / 2, h + 0.12, (z0 + z1) / 2);
+  mesh(new THREE.BoxGeometry(w + 0.04, 0.5, d + 0.04), col(o.ochre ? 0xb48a48 : 0xcfc6b2), (x0 + x1) / 2, 0.25, (z0 + z1) / 2);
+  if (o.tower) { // torre mirador gaditana
+    const [tx, tz] = o.tower; mesh(boxGeo(1.6, 2.2, 1.6, 1), texMat(T.window), tx, h + 1.1, tz);
+    mesh(new THREE.BoxGeometry(1.8, 0.2, 1.8), col(cap), tx, h + 2.3, tz);
+  }
+  if (o.door) { const [side, at] = o.door; const dm = lam({ map: T.door });
+    const dg = new THREE.BoxGeometry(side === 'e' || side === 'w' ? 0.12 : 1.3, 2.1, side === 'e' || side === 'w' ? 1.3 : 0.12);
+    if (side === 'e') mesh(dg, dm, x1 + 0.03, 1.05, at); if (side === 'w') mesh(dg, dm, x0 - 0.03, 1.05, at);
+    if (side === 's') mesh(dg, dm, at, 1.05, z1 + 0.03); if (side === 'n') mesh(dg, dm, at, 1.05, z0 - 0.03); }
+  addCol(x0, z0, x1, z1, true); mapRects.push({ x0, z0, x1, z1, c: o.ochre ? '#d9b46f' : '#f4efe2' });
+  return m;
+}
+// Colegio de la Compañía (jesuitas)
+building(-27, -12, -14, 0, 5, { ochre: true, door: ['e', -6] });
+mesh(boxGeo(2.4, 4, 2.4, 1), texMat(T.ochreWin), -24, 7, -9); mesh(new THREE.ConeGeometry(1.9, 1.6, 4), col(0xb5523b), -24, 9.8, -9).rotation.y = Math.PI / 4;
+mesh(new THREE.BoxGeometry(0.15, 1.2, 0.15), col(0x2b2b2b), -24, 11.1, -9); mesh(new THREE.BoxGeometry(0.7, 0.15, 0.15), col(0x2b2b2b), -24, 11.3, -9);
+// Taberna
+building(15, -12, 25, -2, 3.6, { door: ['w', -7], tower: [22, -9] });
+mesh(new THREE.BoxGeometry(0.1, 0.8, 1.6), col(0x6e4622), 14.85, 2.9, -7); // cartel
+// Casa de Doña Remedios
+building(14, 4, 22, 12, 3.4, { door: ['w', 7.5] });
+// Almacenes del puerto
+building(-27, -23, -15, -15, 4, { ochre: true, door: ['e', -19] });
+building(18, -23, 26, -15, 4, { ochre: true, door: ['w', -19] });
+// Manzanas del sur (callejón de Pedro)
+building(-27, 8, -4, 19, 3.8, { tower: [-12, 12] });
+building(4, 10, 13, 19, 3.6, { tower: [9, 15] });
+building(13, 13, 26, 19, 3.2);
+building(22, 4, 26, 12, 4.2);
+building(-27, 0.8, -22, 8, 3); // casita oeste
+// Muro del fondo del callejón
+addCol(-4, 18.9, 4, 20, true);
+
+// Fuente de la plaza
+mesh(new THREE.CylinderGeometry(1.4, 1.5, 0.6, 8), col(0xd8cdb4), 0, 0.3, -4);
+mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.05, 8), lam({ color: 0x4a8cc4 }), 0, 0.58, -4);
+mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.5, 6), col(0xd8cdb4), 0, 1, -4);
+mesh(new THREE.CylinderGeometry(0.6, 0.2, 0.3, 8), col(0xd8cdb4), 0, 1.8, -4);
+addCol(-1.4, -5.4, 1.4, -2.6, false); mapRects.push({ x0: -1.4, z0: -5.4, x1: 1.4, z1: -2.6, c: '#4a8cc4' });
+
+// Puestos del mercado
+function stall(x, z, awn) {
+  mesh(boxGeo(3.2, 0.9, 0.6, 1), texMat(T.crate), x, 0.45, z);
+  for (const dx of [-1.5, 1.5]) for (const dz of [-1.1, 0.2]) mesh(new THREE.BoxGeometry(0.12, 2.3, 0.12), col(0x5a3418), x + dx, 1.15, z + dz);
+  const a = mesh(new THREE.BoxGeometry(3.5, 0.08, 1.9), lam({ map: awn }), x, 2.35, z - 0.45); a.rotation.x = 0.18;
+  addCol(x - 1.6, z - 0.3, x + 1.6, z + 0.3, false); mapRects.push({ x0: x - 1.6, z0: z - 1.2, x1: x + 1.6, z1: z + 0.3, c: '#b8382e' });
+}
+stall(-7, -6.3, T.awning);
+for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(0.35, 0.18, 0.22), col(0xc98b3e), -8.2 + i * 0.55, 1.0, -6.35);
+const basket = mesh(new THREE.CylinderGeometry(0.35, 0.25, 0.3, 6), col(0x9a6a2a), -6.9, 1.05, -6.1);
+stall(7, -6.3, T.awningB);
+for (let i = 0; i < 4; i++) { const f = mesh(new THREE.BoxGeometry(0.5, 0.08, 0.18), col(0x9fb3c0), 6 + i * 0.6, 0.96, -6.3); f.rotation.y = 0.3; }
+
+// Pilas de cajas y barriles en el muelle (sirven de cobertura de noche)
+function crateStack(x, z, w, d, h) {
+  mesh(boxGeo(w, h, d, 1), texMat(T.crate), x, h / 2, z);
+  addCol(x - w / 2, z - d / 2, x + w / 2, z + d / 2, true); mapRects.push({ x0: x - w / 2, z0: z - d / 2, x1: x + w / 2, z1: z + d / 2, c: '#b07a42' });
+}
+function barrel(x, z, view = true) {
+  mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.0, 8), col(0x7a4a24), x, 0.5, z);
+  mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.08, 8), col(0x333333), x, 0.25, z);
+  mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.08, 8), col(0x333333), x, 0.75, z);
+  addCol(x - 0.42, z - 0.42, x + 0.42, z + 0.42, view);
+}
+crateStack(-6, -17.5, 1.8, 1.8, 1.8); crateStack(-10.5, -21.5, 2.2, 1.4, 1.2); crateStack(-3.8, -22.6, 1.4, 1.4, 1.6);
+crateStack(3.6, -22.6, 1.4, 1.4, 1.6); crateStack(1.5, -18.2, 1.6, 1.2, 1.4);
+barrel(-4.4, -20.2); barrel(-8.3, -16.2); barrel(4.8, -19.6); barrel(-12.6, -17.6);
+// Redes de pesca
+mesh(new THREE.BoxGeometry(2.2, 0.15, 1.4), col(0x6b7a5a), -9, 0.1, -19.6);
+
+// Faroles (de noche)
+const lamps = [];
+function lamp(x, z) {
+  mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.6, 5), col(0x2a2a2a), x, 1.3, z);
+  const glass = mesh(new THREE.BoxGeometry(0.35, 0.4, 0.35), lam({ color: 0x555544, emissive: 0x000000 }), x, 2.7, z);
+  const L = new THREE.PointLight(0xffb060, 0, 11, 1.2); L.position.set(x, 2.6, z); scene.add(L);
+  lamps.push({ glass, L }); addCol(x - 0.15, z - 0.15, x + 0.15, z + 0.15, false);
+}
+lamp(-9, -13.5); lamp(9, -13.5); lamp(-2.6, -24.6); lamp(-11, 1.5); lamp(11, 1.5);
+
+/* ================= Galeona ================= */
+const ship = new THREE.Group(); ship.position.set(7.2, 0, -31); scene.add(ship);
+{
+  const hullM = lam({ map: T.hull });
+  mesh(boxGeo(5, 2.6, 10, 1.5), hullM, 0, -0.1, 0.5, ship);
+  const bow = mesh(boxGeo(3.55, 2.6, 3.55, 1.5), hullM, 0, -0.1, -4.4, ship); bow.rotation.y = Math.PI / 4;
+  mesh(new THREE.BoxGeometry(4.6, 0.1, 9.6), texMat(T.plank, 3, 6), 0, 1.22, 0.5, ship);
+  mesh(boxGeo(5.1, 1.8, 3.4, 1.5), hullM, 0, 2.0, 4.3, ship); // castillo de popa
+  mesh(boxGeo(5.2, 0.6, 3.6, 1.5), col(0xb08a3a), 0, 3.1, 4.3, ship);
+  mesh(boxGeo(3.6, 1.0, 2.2, 1.5), hullM, 0, 1.7, -3.6, ship); // castillo de proa
+  mesh(new THREE.BoxGeometry(5.05, 0.25, 10.1), col(0xa0302a), 0, 0.6, 0.5, ship); // franja
+  const bowsprit = mesh(new THREE.CylinderGeometry(0.1, 0.12, 5, 5), col(0x4a2e16), 0, 2.2, -7.2, ship); bowsprit.rotation.x = -1.1;
+  const sailM = lam({ map: T.sail, side: THREE.DoubleSide });
+  for (const [z, h, sw] of [[-2.4, 9, 3.6], [0.9, 10.5, 4.4], [4.6, 7, 2.6]]) {
+    mesh(new THREE.CylinderGeometry(0.13, 0.16, h, 6), col(0x5a3418), 0, 1.2 + h / 2, z, ship);
+    for (const [y, s] of [[0.55, 1], [0.82, 0.72]]) {
+      const yy = 1.2 + h * y; const yard = mesh(new THREE.CylinderGeometry(0.06, 0.06, sw * s + 0.6, 5), col(0x5a3418), 0, yy + sw * s * 0.38, z, ship); yard.rotation.z = Math.PI / 2;
+      const sail = mesh(new THREE.PlaneGeometry(sw * s, sw * s * 0.75), sailM, 0, yy, z + 0.1, ship); sail.rotation.y = Math.PI;
+    }
+  }
+  const flag = mesh(new THREE.PlaneGeometry(1, 0.6), lam({ map: T.sail, side: THREE.DoubleSide }), 0.5, 12.1, 0.9, ship);
+  const shipLamp = mesh(new THREE.BoxGeometry(0.4, 0.5, 0.4), lam({ color: 0x555544 }), 0, 3.7, 6.1, ship); lamps.push({ glass: shipLamp, L: null });
+}
+// pasarela
+const plank = mesh(boxGeo(2.8, 0.12, 1.2, 1), texMat(T.plank), 3.2, 0.55, -31); plank.rotation.z = 0.32;
+addCol(4.6, -36, 9.7, -24.5, true);
+mapRects.push({ x0: 4.6, z0: -37, x1: 9.7, z1: -25, c: '#5e3b20' });
+
+/* ================= Personajes ================= */
+function person(o) {
+  const g = new THREE.Group(), parts = {};
+  const sh = mesh(new THREE.CircleGeometry(0.42, 8), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.3, depthWrite: false }), 0, 0.02, 0, g); sh.rotation.x = -Math.PI / 2;
+  const legGeo = new THREE.BoxGeometry(0.2, 0.72, 0.22); legGeo.translate(0, -0.36, 0);
+  if (o.robe || o.skirt) {
+    const h = o.robe ? 1.4 : 0.9; mesh(new THREE.CylinderGeometry(0.28, 0.44, h, 6), col(o.robe || o.skirt), 0, h / 2, 0, g);
+    parts.legL = new THREE.Object3D(); parts.legR = new THREE.Object3D();
+  } else for (const s of [-1, 1]) {
+    const l = mesh(legGeo, col(o.pants || 0x4a3b2a), 0.12 * s, 0.74, 0, g);
+    mesh(new THREE.BoxGeometry(0.22, 0.1, 0.3), col(o.shoes || 0x2a1d14), 0, -0.67, 0.04, l);
+    parts[s < 0 ? 'legL' : 'legR'] = l;
+  }
+  mesh(new THREE.BoxGeometry(0.56, 0.66, 0.32), col(o.shirt), 0, 1.08, 0, g);
+  if (o.vest) mesh(new THREE.BoxGeometry(0.58, 0.48, 0.34), col(o.vest), 0, 1.1, 0, g);
+  if (o.sash) mesh(new THREE.BoxGeometry(0.6, 0.1, 0.36), col(o.sash), 0, 0.8, 0, g);
+  const armGeo = new THREE.BoxGeometry(0.16, 0.6, 0.18); armGeo.translate(0, -0.27, 0);
+  for (const s of [-1, 1]) {
+    const a = mesh(armGeo, col(o.sleeve || o.shirt), 0.37 * s, 1.38, 0, g);
+    mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), col(o.skin || 0xd9a77a), 0, -0.62, 0, a);
+    parts[s < 0 ? 'armL' : 'armR'] = a;
+  }
+  const head = mesh(new THREE.BoxGeometry(0.4, 0.4, 0.38), col(o.skin || 0xd9a77a), 0, 1.62, 0, g); parts.head = head;
+  for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.06, 0.08, 0.02), col(0x1a1010), 0.09 * s, 0.03, 0.2, head);
+  if (o.hair !== undefined) { mesh(new THREE.BoxGeometry(0.43, 0.13, 0.42), col(o.hair), 0, 0.22, -0.01, head); mesh(new THREE.BoxGeometry(0.43, 0.32, 0.1), col(o.hair), 0, 0.06, -0.17, head);
+    if (o.long) mesh(new THREE.BoxGeometry(0.44, 0.5, 0.12), col(o.hair), 0, -0.12, -0.2, head); }
+  if (o.beard) mesh(new THREE.BoxGeometry(0.36, 0.16, 0.06), col(o.beard), 0, -0.13, 0.19, head);
+  if (o.hat === 'biretta') { mesh(new THREE.BoxGeometry(0.46, 0.18, 0.46), col(0x1a1a1f), 0, 0.29, 0, head); mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), col(0x1a1a1f), 0, 0.42, 0, head); }
+  if (o.hat === 'cap') mesh(new THREE.BoxGeometry(0.44, 0.16, 0.44), col(o.hatC || 0xa0302a), 0, 0.27, -0.02, head);
+  if (o.hat === 'scarf') { mesh(new THREE.BoxGeometry(0.46, 0.2, 0.44), col(o.hatC), 0, 0.2, -0.02, head); mesh(new THREE.BoxGeometry(0.46, 0.42, 0.1), col(o.hatC), 0, 0.0, -0.2, head); }
+  if (o.hat === 'wide') { mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 8), col(o.hatC || 0x2a2018), 0, 0.22, 0, head); mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.25, 8), col(o.hatC || 0x2a2018), 0, 0.35, 0, head); }
+  if (o.apron) mesh(new THREE.BoxGeometry(0.5, 0.7, 0.05), col(o.apron), 0, 0.75, 0.24, g);
+  if (o.scale) g.scale.setScalar(o.scale);
+  g.userData.parts = parts; g.userData.swing = 0;
+  scene.add(g); return g;
+}
+function animPerson(g, moving, t, dt) {
+  const p = g.userData.parts; g.userData.swing = lerp(g.userData.swing, moving ? 1 : 0, Math.min(1, dt * 10));
+  const a = Math.sin(t * 11) * 0.6 * g.userData.swing;
+  p.legL.rotation.x = a; p.legR.rotation.x = -a; p.armL.rotation.x = -a * 0.8; p.armR.rotation.x = a * 0.8;
+  p.head.position.y = 1.62 + Math.abs(Math.sin(t * 11)) * 0.03 * g.userData.swing;
+}
+function faceTo(g, x, z, k = 1) { const target = Math.atan2(x - g.position.x, z - g.position.z); g.rotation.y = angLerp(g.rotation.y, target, k); }
+function angLerp(a, b, t) { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; }
+
+// Sprites ("!" y globo de charla)
+function spriteTex(draw) { return tex(16, 16, draw); }
+const exclTex = spriteTex((g) => { g.fillStyle = '#2b1d12'; g.fillRect(5, 0, 6, 16); g.fillStyle = '#f6d36b'; g.fillRect(6, 1, 4, 9); g.fillRect(6, 12, 4, 3); });
+const bubbleTex = spriteTex((g) => { g.fillStyle = '#2b1d12'; g.fillRect(0, 2, 16, 10); g.fillRect(3, 12, 3, 3); g.fillStyle = '#fff'; g.fillRect(1, 3, 14, 8); g.fillRect(4, 11, 1, 2);
+  g.fillStyle = '#2b1d12'; g.fillRect(3, 6, 2, 2); g.fillRect(7, 6, 2, 2); g.fillRect(11, 6, 2, 2); });
+const eyeTex = spriteTex((g) => { g.fillStyle = '#2b1d12'; g.fillRect(1, 4, 14, 8); g.fillStyle = '#fff'; g.fillRect(2, 5, 12, 6); g.fillStyle = '#b2241c'; g.fillRect(6, 5, 4, 6); });
+function sprite(t, parent, y = 2.3, s = 0.55) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); sp.scale.set(s, s, 1); sp.position.y = y; parent.add(sp); return sp; }
+
+/* ================= Estado del juego ================= */
+const S = {
+  mode: 'title', rep: 20, ate: false, breadHow: null, jug: 0, remedios: false, pagesQuest: false, pages: new Set(), canRead: false,
+  crateQuest: false, cratesDone: false, manifest: false, manifestRead: false, purse: 'none', night: false, caught: 0, endHow: null,
+};
+function addRep(n, why) {
+  S.rep = clamp(S.rep + n, 0, 100); repFlash = { n, why, t: 2.5 }; (n > 0 ? sfx.good : sfx.bad)();
+}
+let repFlash = null;
+
+/* ================= Jugador: Pedro Chamijo ================= */
+const pedro = person({ skin: 0xd9a77a, hair: 0x2a1a10, shirt: 0xe8e0cc, vest: 0x6b4226, pants: 0x4a3b2a, sash: 0x8c2a22 });
+pedro.position.set(0, 0, 13); pedro.rotation.y = Math.PI;
+const player = { v: new THREE.Vector3(), r: 0.33 };
+// esterilla donde duerme
+mesh(new THREE.BoxGeometry(1.2, 0.06, 2), col(0xb59a5a), 1.8, 0.03, 14);
+
+/* ================= NPCs ================= */
+const npcs = [];
+function npc(id, name, x, z, rot, look, talk, opts = {}) {
+  const g = person(look); g.position.set(x, 0, z); g.rotation.y = rot;
+  const n = { id, name, g, talk, home: { x, z, rot }, excl: sprite(exclTex, g, 2.35, 0.5), news: opts.news || (() => false),
+    col: opts.noCol ? null : addCol(x - 0.35, z - 0.35, x + 0.35, z + 0.35, false), hidden: false, mapC: opts.mapC || '#2b1d12' };
+  npcs.push(n); return n;
+}
+function hideNpc(n, h = true) { n.hidden = h; n.g.visible = !h; if (n.col) n.col.off = h; }
+
+const padre = npc('padre', 'Padre Jerónimo', -12.7, -6, Math.PI / 2 + 0.3,
+  { robe: 0x1d1d24, shirt: 0x1d1d24, skin: 0xe0b48e, hat: 'biretta', beard: 0x8a8a8a }, talkPadre,
+  { news: () => S.ate && (!S.pagesQuest || (S.pages.size === 3 && !S.canRead)), mapC: '#1d1d24' });
+const catalina = npc('catalina', 'Catalina, panadera', -7, -7.3, 0,
+  { skirt: 0x7a3b5a, shirt: 0xe9dcc0, apron: 0xf3ecd8, hair: 0x3a2212, long: true, hat: 'scarf', hatC: 0xc9b27a }, talkCatalina);
+const vecina = npc('vecina', 'Vecina chismosa', -10.4, -7.3, Math.PI / 2,
+  { skirt: 0x3c5a7a, shirt: 0xd9cdb0, hat: 'scarf', hatC: 0x8a3b2a, hair: 0x5a4030 }, talkVecina);
+const pescadero = npc('pescadero', 'Pescadero', 7, -7.3, 0,
+  { shirt: 0xcfd6d8, pants: 0x3a4a5a, apron: 0xe8e8e0, hair: 0x1a1a1a, beard: 0x1a1a1a, hat: 'cap', hatC: 0x2f6a9e }, talkPescadero);
+const capataz = npc('capataz', 'Mateo, capataz', 6.2, -17.6, -Math.PI / 2 + 0.4,
+  { shirt: 0xc9b48a, vest: 0x3a2a1a, pants: 0x3a3028, hair: 0x2a1a10, beard: 0x2a1a10, hat: 'wide', hatC: 0x6b4a2a }, talkCapataz,
+  { news: () => S.ate && (!S.crateQuest || (S.cratesDone && !S.manifest && S.rep >= 40)), mapC: '#6b4a2a' });
+const marinero = npc('marinero', 'Bernal, marinero viejo', 13.7, -6, -Math.PI / 2,
+  { shirt: 0xd8d0b8, vest: 0x2f3e5a, pants: 0x6a5a40, hair: 0xb0b0b0, beard: 0xb0b0b0, hat: 'cap', hatC: 0xa0302a, skin: 0xc48a5e }, talkMarinero,
+  { news: () => S.purse === 'have', mapC: '#2f3e5a' });
+const remedios = npc('remedios', 'Doña Remedios', 13.2, 7.5, -Math.PI / 2,
+  { skirt: 0x2b2b33, shirt: 0x3a3a44, hat: 'scarf', hatC: 0x1a1a1f, hair: 0xcccccc, skin: 0xd8a882 }, talkRemedios,
+  { news: () => (S.jug === 0 && !S.remedios) || S.jug === 2, mapC: '#2b2b33' });
+const nino1 = npc('nino', 'Niños jugando', 4.2, 2.2, -0.8, { shirt: 0xd8b070, pants: 0x5a4a30, hair: 0x2a1a10, scale: 0.68 }, talkNinos);
+const nino2 = npc('nina', 'Niños jugando', 5.3, 2.9, Math.PI + 0.9, { skirt: 0x6a8a5a, shirt: 0xe0d4b8, hair: 0x5a3a1a, long: true, scale: 0.66 }, talkNinos);
+const centinela = npc('centinela', 'Marinero de guardia', 1.4, -31, -Math.PI / 2,
+  { shirt: 0xe0d8c0, pants: 0x5a3a2a, vest: 0x8a2a22, hair: 0x1a1a1a, hat: 'cap', hatC: 0x2f3e5a }, talkCentinela, { mapC: '#8a2a22' });
+const alguacil = npc('alguacil', 'Alguacil del muelle', -7, -21.2, Math.PI / 2,
+  { shirt: 0x2a2a30, vest: 0x5a1a1a, pants: 0x1a1a20, hair: 0x2a1a10, beard: 0x2a1a10, hat: 'wide', hatC: 0x111111 }, talkAlguacil, { noCol: true, mapC: '#5a1a1a' });
+hideNpc(alguacil);
+// piedritas de los niños
+for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(0.08, 0.06, 0.08), col(0xeeeeee), 4.6 + rnd() * 0.6, 0.03, 2.4 + rnd() * 0.5);
+
+// Cono de visión del alguacil + farol
+const CONE_LEN = 6.5, CONE_HALF = 0.55;
+const cone = mesh(new THREE.CircleGeometry(CONE_LEN, 12, -Math.PI / 2 - CONE_HALF, CONE_HALF * 2),
+  new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }), 0, 0.06, 0, alguacil.g);
+cone.rotation.x = -Math.PI / 2;
+const guardLight = new THREE.PointLight(0xffc070, 0, 9, 1.2); guardLight.position.set(0.4, 1.6, 0.4); alguacil.g.add(guardLight);
+mesh(new THREE.BoxGeometry(0.2, 0.25, 0.2), lam({ color: 0xffd080, emissive: 0xffa040 }), 0, -0.7, 0, alguacil.g.userData.parts.armR);
+const guard = { path: [[-7.5, -21.2], [7.5, -21.2]], i: 1, wait: 0, look: 0 };
+
+// Ojo / globo sobre Catalina
+const catEye = sprite(eyeTex, catalina.g, 2.45, 0.5), catBubble = sprite(bubbleTex, catalina.g, 2.45, 0.6);
+const vecBubble = sprite(bubbleTex, vecina.g, 2.45, 0.6);
+const cat = { distracted: false, t: 3, angryUntil: 0 };
+
+/* ================= Objetos ================= */
+const items = [];
+function item(x, z, label, act, active, obj, r = 1.5) { const it = { x, z, label, act, active, obj, r }; items.push(it); return it; }
+// Hojas de la crónica
+const PAGE_TEXT = [
+  ['…y los naturales de aquella isla traían en la nariz unas piezas de oro, y por señas decían que hacia el mediodía había un rey que comía en vasos de oro…'],
+  ['…en lo alto de la sierra está la ciudad del Cuzco, de calles derechas y piedras tan bien labradas que no cabe entre ellas un cabello; y su señor era tenido por hijo del Sol…'],
+  ['…y hay en Potosí un cerro todo de plata, tanto que dicen los soldados que con ella se podría tender un puente desde las Indias hasta Castilla…'],
+];
+const pageMeshes = [];
+[[2.6, -0.6], [-9.2, -21.6], [-21.5, 4.2]].forEach(([x, z], i) => {
+  const m = mesh(new THREE.PlaneGeometry(0.6, 0.6), lam({ map: T.page, side: THREE.DoubleSide }), x, 0.6, z); pageMeshes.push(m);
+  item(x, z, 'Recoger hoja', () => {
+    S.pages.add(i); m.visible = false; sfx.pick();
+    say(S.canRead ? [['Pedro', PAGE_TEXT[i][0]]] : [['Pedro', S.pages.size === 1 ? 'Una hoja llena de letras apretadas. No entiendo ni jota… pero el papel es caro: alguien la va a querer.' : `Otra hoja igual. Ya van ${S.pages.size}.`]]);
+  }, () => !S.pages.has(i), m);
+});
+// Bolsa perdida
+const purseM = mesh(new THREE.BoxGeometry(0.3, 0.22, 0.25), col(0x6e3a1e), 22.2, 0.11, 1.2);
+item(22.2, 1.2, 'Recoger bolsa', () => {
+  purseM.visible = false; S.purse = 'have'; sfx.pick();
+  say([['Pedro', 'Una bolsa de cuero, tirada en el callejón… ¡y suena! Maravedís. Tiene bordado un ancla.'],
+       ['Pedro', 'Un ancla… ¿será de algún marinero de la taberna?']]);
+}, () => S.purse === 'none', purseM);
+// Fuente
+item(0, -4, 'Llenar el cántaro', () => {
+  S.jug = 2; sfx.pick(); jugMesh.visible = true;
+  say([['Pedro', 'Cántaro lleno. Pesa como un pecado mortal… a caminar despacio.']]);
+}, () => S.jug === 1, null, 2.3);
+// Cesta de pan (robar)
+item(-6.9, -5.4, 'Tomar pan', stealBread, () => !S.ate);
+
+// Cántaro en la mano
+const jugMesh = mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.4, 6), col(0xc0704a), 0, -0.55, 0.12, pedro.userData.parts.armR); jugMesh.visible = false;
+
+/* ================= Puzzle de cajas (capataz) ================= */
+const PZ = { i0: 8, i1: 14, j0: -22, j1: -17 };
+const targets = [[14, -22], [14, -21], [14, -18]];
+const crateStart = [[11, -22], [10, -20], [11, -18]];
+const blockers = [[12, -20]];
+const chalk = lam({ color: 0xf4f0e0, transparent: true, opacity: 0.7 });
+targets.forEach(([i, j]) => { const m = mesh(new THREE.PlaneGeometry(0.9, 0.9), chalk, i + 0.5, 0.08, j + 0.5); m.rotation.x = -Math.PI / 2; });
+blockers.forEach(([i, j]) => barrel(i + 0.5, j + 0.5, true));
+const crates = crateStart.map(([i, j]) => {
+  const m = mesh(boxGeo(0.92, 0.92, 0.92, 0.92), texMat(T.crate), i + 0.5, 0.46, j + 0.5);
+  return { i, j, m, c: addCol(i + 0.04, j + 0.04, i + 0.96, j + 0.96, true), anim: 0, from: null };
+});
+// carro
+mesh(new THREE.BoxGeometry(1.8, 0.5, 3.2), texMat(T.plank, 1, 2), 16.4, 0.9, -19.6);
+for (const dz of [-1, 1]) { const w = mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.15, 8), col(0x4a2e16), 16.4 + 0.95, 0.55, -19.6 + dz); w.rotation.z = Math.PI / 2;
+  const w2 = mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.15, 8), col(0x4a2e16), 16.4 - 0.95, 0.55, -19.6 + dz); w2.rotation.z = Math.PI / 2; }
+addCol(15.4, -21.3, 17.4, -17.9, true);
+function crateAt(i, j) { return crates.find((c) => c.i === i && c.j === j); }
+function cellFree(i, j) {
+  if (i < PZ.i0 || i > PZ.i1 || j < PZ.j0 || j > PZ.j1) return false;
+  if (crateAt(i, j) || blockers.some(([a, b]) => a === i && b === j)) return false;
+  return true;
+}
+let pushT = 0;
+function tryPush(c, di, dj) {
+  if (!S.ate || !S.crateQuest || S.cratesDone) { if (!pushHintShown) { pushHintShown = true; say([['Pedro', S.ate ? 'Estas cajas son del capataz. Mejor preguntarle antes de tocarlas.' : 'Con el estómago vacío no muevo ni una pluma.']]); } return; }
+  const ni = c.i + di, nj = c.j + dj;
+  if (!cellFree(ni, nj)) return;
+  c.from = [c.i + 0.5, c.j + 0.5]; c.i = ni; c.j = nj; c.anim = 1; sfx.push();
+  Object.assign(c.c, { x0: ni + 0.04, z0: nj + 0.04, x1: ni + 0.96, z1: nj + 0.96 });
+  if (targets.every(([a, b]) => crateAt(a, b))) setTimeout(() => {
+    S.cratesDone = true; addRep(15, 'Ayudaste en el muelle');
+    say([['Mateo, capataz', '¡Eh, mira eso! Ni mis estibadores las ponen tan derechas. Vuelve a hablarme, muchacho.']]);
+  }, 350);
+}
+let pushHintShown = false;
+function resetCrates() { crates.forEach((c, k) => { const [i, j] = crateStart[k]; c.i = i; c.j = j; c.anim = 0; c.m.position.set(i + 0.5, 0.46, j + 0.5); Object.assign(c.c, { x0: i + 0.04, z0: j + 0.04, x1: i + 0.96, z1: j + 0.96 }); }); }
+
+/* ================= Diálogos ================= */
+const dEl = document.getElementById('dialog'), dWho = dEl.querySelector('.who'), dText = dEl.querySelector('.text'), dCh = dEl.querySelector('.choices'), dMore = dEl.querySelector('.more');
+const dlg = { q: [], cur: null, shown: 0, sel: 0 };
+function say(lines, done) {
+  const L = lines.map((l) => Array.isArray(l) ? { who: l[0], text: l[1], choices: l[2] } : l);
+  if (done) L[L.length - 1].done = done;
+  dlg.q.push(...L); if (!dlg.cur) nextLine();
+}
+function nextLine() {
+  const prev = dlg.cur; dlg.cur = dlg.q.shift() || null; dlg.shown = 0; dlg.sel = 0;
+  if (prev && prev.done) prev.done();
+  if (!dlg.cur && dlg.q.length) dlg.cur = dlg.q.shift();
+  if (!dlg.cur) { dEl.style.display = 'none'; return; }
+  dEl.style.display = 'block'; dWho.textContent = dlg.cur.who || ''; dWho.style.display = dlg.cur.who ? '' : 'none'; dCh.innerHTML = '';
+}
+function dlgUpdate(dt) {
+  if (!dlg.cur) return;
+  const full = dlg.cur.text, before = dlg.shown | 0; dlg.shown = Math.min(full.length, dlg.shown + dt * 55);
+  if ((dlg.shown | 0) !== before && (dlg.shown | 0) % 3 === 0) sfx.talk();
+  dText.textContent = full.slice(0, dlg.shown | 0);
+  const done = dlg.shown >= full.length;
+  if (done && dlg.cur.choices && !dCh.childElementCount) dlg.cur.choices.forEach((c, k) => { const d = document.createElement('div'); d.textContent = c[0]; dCh.appendChild(d); });
+  [...dCh.children].forEach((d, k) => d.classList.toggle('sel', k === dlg.sel));
+  dMore.style.display = done && !dlg.cur.choices ? '' : 'none';
+}
+function dlgAction() {
+  if (!dlg.cur) return;
+  if (dlg.shown < dlg.cur.text.length) { dlg.shown = dlg.cur.text.length; return; }
+  if (dlg.cur.choices) { const ch = dlg.cur.choices[dlg.sel]; dlg.cur.choices = null; blip(800, 0.05); ch[1] && ch[1](); }
+  nextLine();
+}
+
+/* ================= Conversaciones ================= */
+function eat(how) {
+  S.ate = true; S.breadHow = how;
+  say([['', 'Pedro se come el pan en cuatro bocados. Por primera vez en dos días, las tripas se callan.'],
+       ['Pedro', 'Ahora sí. Con la panza llena se piensa mejor… El puerto está lleno de gente que necesita manos. Y de barcos que van a las Indias.']]);
+}
+function stealBread() {
+  if (clock.elapsedTime < cat.angryUntil) return say([['Pedro', '(Catalina no me quita el ojo de encima. Mejor esperar un rato… o ganarme el pan de otra forma.)']]);
+  if (cat.distracted) {
+    sfx.pick(); S.ate = true;
+    say([['Pedro', '(Catalina está de charla con la vecina… ahora.)'], ['', 'Pedro desliza un pan bajo la camisa y se aleja silbando.']], () => eat('robado'));
+  } else {
+    S.caught++; cat.angryUntil = clock.elapsedTime + 10; cat.distracted = false; cat.t = 10; addRep(-10, 'Te vieron robar');
+    say([['Catalina, panadera', '¡Eh, eh, EH! ¡Quita esas manos, ratero! ¡Que todo el mercado sepa que Pedro Chamijo es un ladrón!'],
+         ['Pedro', '(Me vio. Tengo que esperar a que se distraiga… o ganarme el pan de otra forma.)']]);
+  }
+}
+function talkCatalina() {
+  if (S.ate) return say([['Catalina, panadera', S.breadHow === 'robado' ? 'Juraría que esta mañana me faltaba un pan… Tú no habrás visto nada, ¿verdad, muchacho?' : 'Buen día, Pedro. Pan del día, tierno como la conciencia de un fraile.']]);
+  const ch = [['Mirar el pan y suspirar', () => say([['Catalina, panadera', 'Mirar es gratis. Comer, dos maravedís.']])]];
+  if (S.purse === 'kept') ch.unshift(['Comprar pan (2 maravedís)', () => { S.coinsUsed = true; say([['Catalina, panadera', 'Toma, y que te aproveche.']], () => eat('comprado')); }]);
+  say([['Catalina, panadera', 'Pan de Alcalá, recién salido del horno. ¿Compras o miras?', ch]]);
+}
+function talkVecina() { say([['Vecina chismosa', '¿Sabes lo que dicen? Que esta noche zarpa la galeona de la flota de Tierra Firme. ¡Y que va llena de vino, aceite y polizones!'], ['Vecina chismosa', 'Bueno, polizones no dicen. Pero yo los huelo.']]); }
+function talkPescadero() { say([['Pescadero', 'Atún de almadraba, sardinas de la bahía… ¿No tienes un real? Entonces no me tapes el género, que espantas a los compradores.']]); }
+function talkNinos() {
+  say([['Niños jugando', '¡Shh! Estamos jugando a las cinco piedras. Tiras una arriba y agarras las otras antes de que caiga.'],
+       ['Niños jugando', 'Mi abuelo dice que en las Indias juegan a lo mismo pero con otro nombre. ¿Tú has ido a las Indias?'],
+       ['Pedro', 'Todavía no.']]);
+}
+function talkPadre() {
+  if (!S.ate) return say([['Padre Jerónimo', 'Pedro, hijo, tienes la cara del color de la cera. Con el estómago vacío no entra la doctrina. Come algo primero, y luego hablamos.']]);
+  if (!S.pagesQuest) {
+    S.pagesQuest = true;
+    return say([['Padre Jerónimo', 'Ah, mi antiguo alumno. Te enseñé las letras a medias antes de que te escaparas del colegio… ¿te acuerdas?'],
+      ['Padre Jerónimo', 'Esta mañana el levante me arrancó de las manos tres hojas de una crónica de las Indias. Volaron por todo el barrio.'],
+      ['Padre Jerónimo', 'Tráemelas y terminamos aquellas lecciones. Un hombre que sabe leer tiene una llave que abre muchas puertas.'],
+      ['Pedro', '(Una llave… Eso me interesa más que la doctrina.)']]);
+  }
+  if (S.pages.size < 3) return say([['Padre Jerónimo', `Llevas ${S.pages.size} de las 3 hojas. El viento sopla hacia el mar y hacia los callejones; busca bien.`]]);
+  if (!S.canRead) {
+    S.canRead = true; addRep(15, 'Aprendiste a leer');
+    return say([['Padre Jerónimo', '¡Las tres! Siéntate. A ver… esta es la A, como en «Amén». Esta es la O, como en «oro»…'],
+      ['', 'Pasan las horas en el patio del colegio. Las letras dejan de ser patas de mosca.'],
+      ['Pedro', PAGE_TEXT[0][0]], ['Pedro', PAGE_TEXT[1][0]], ['Pedro', PAGE_TEXT[2][0]],
+      ['Pedro', 'Hijos del Sol… cerros de plata… Allí nadie sabe quién es uno. Allí un Chamijo podría ser… cualquier cosa.'],
+      ['Padre Jerónimo', 'Cuidado con lo que sueñas, hijo. Las Indias se han tragado a hombres mejores que tú.']], checkManifest);
+  }
+  say([['Padre Jerónimo', 'Que Dios te guarde, Pedro. Y que la pluma te sirva para el bien… aunque algo me dice que no.']]);
+}
+function talkCapataz() {
+  if (!S.ate) return say([['Mateo, capataz', 'Con esas piernas flojas no levantas ni un saco de plumas. Vete a comer algo y vuelve.']]);
+  if (!S.crateQuest) {
+    S.crateQuest = true;
+    return say([['Mateo, capataz', '¿Buscas trabajo? Hoy sobra. La galeona carga para la flota de Tierra Firme y voy corto de brazos.'],
+      ['Mateo, capataz', 'Empuja esas tres cajas hasta las marcas de tiza, junto al carro. Ojo con el barril: no se mueve.']]);
+  }
+  if (!S.cratesDone) return say([['Mateo, capataz', '¿Se te trabaron las cajas?', [['Sigo intentando', null], ['Volver a ponerlas como estaban', () => { resetCrates(); say([['Mateo, capataz', 'Ahí las tienes. Piensa antes de empujar.']]); }]]]]);
+  if (!S.manifest) {
+    if (S.rep < 40) return say([['Mateo, capataz', 'Buen trabajo. Pero mira, aquí en el puerto la confianza se gana. Medio Cádiz no sabe ni cómo te llamas, y la otra mitad dice que eres un pícaro.'],
+      ['Mateo, capataz', 'Hazte un nombre en el barrio y vuelve. Entonces hablamos de cosas serias.'], ['', `(Necesitas reputación 40. Tienes ${S.rep}.)`]]);
+    S.manifest = true;
+    return say([['Mateo, capataz', 'Me han hablado bien de ti. Escucha: el escribano de la galeona se fue de borrachera y alguien tiene que repasar este manifiesto.'],
+      ['', 'Mateo te da un papel lleno de números y sellos.'],
+      ['Mateo, capataz', 'Yo no sé de letras. Si tú sabes, dime qué pone; si no, al menos no lo pierdas.']], checkManifest);
+  }
+  say([['Mateo, capataz', S.night ? '' : 'Esta noche zarpa la galeona. Si fuera joven como tú…']]);
+}
+function checkManifest() {
+  if (!S.manifest || S.manifestRead) return;
+  if (!S.canRead) return say([['Pedro', '(Rayas y números. Si supiera leer… El padre Jerónimo del colegio podría enseñarme.)']]);
+  S.manifestRead = true;
+  say([['', 'MANIFIESTO — Galeona «Nuestra Señora del Rosario», flota de Tierra Firme. Destino: Portobelo.'],
+       ['', '…pipas de vino, 40; botijas de aceite, 120; barrica nº 7: VACÍA, para la aguada. Zarpa con la marea de esta noche.'],
+       ['Pedro', 'Una barrica vacía en la bodega… y la galeona sale esta noche.'],
+       ['Pedro', 'De noche el marinero de la pasarela se va a la taberna y solo queda el alguacil haciendo la ronda. Si me ve, me echa del muelle.'],
+       ['Pedro', 'Sin licencia de la Casa de Contratación no me suben a bordo. Pero un barril no pide licencias.']], startNight);
+}
+function talkMarinero() {
+  if (S.purse === 'have') return say([['Bernal, marinero viejo', '¿Qué traes ahí? ¡Mi bolsa! ¡La del ancla! La perdí anoche entre vino y vino…', [
+    ['Devolvérsela', () => { S.purse = 'returned'; addRep(10, 'Devolviste la bolsa'); say([['Bernal, marinero viejo', '¡Un muchacho honrado en Cádiz! Le diré a todo el muelle quién eres.'], ['Bernal, marinero viejo', 'Y un consejo de viejo: la galeona de esta noche lleva más toneles que tripulantes. Un mozo flaco cabe en cualquier parte.']]); }],
+    ['«No sé de qué bolsa me habla»', () => { S.purse = 'kept'; say([['Bernal, marinero viejo', 'Hmm. Habría jurado… Bah, cosas del vino.'], ['Pedro', '(Unos cuantos maravedís. Pueden abrir puertas… o cerrar bocas.)']]); }]]]]);
+  if (S.night) return say([['Bernal, marinero viejo', '¿Todavía por aquí? El alguacil hace la ronda de punta a punta del muelle. Se para en los extremos a mirar… ahí tienes tu momento.']]);
+  say([['Bernal, marinero viejo', 'Tres veces crucé la mar océana. Vi Cartagena, Portobelo, y crucé el istmo a pie hasta Panamá con el agua al pecho.'],
+    ['Bernal, marinero viejo', 'Allá arriba, en el Perú, dicen que hay un reino escondido en la selva, el Paitití, más rico que el Cuzco. Nadie que lo buscó volvió contándolo.'],
+    ['Pedro', '(Nadie volvió… o nadie volvió a decir la verdad.)']]);
+}
+function talkRemedios() {
+  if (S.jug === 0 && !S.remedios) {
+    return say([['Doña Remedios', 'Muchacho, ¿tú no eres el chico del callejón? Mis rodillas ya no me llevan hasta la fuente…', [
+      ['Le llevo el agua, doña', () => { S.jug = 1; say([['Doña Remedios', 'Dios te lo pague. Toma el cántaro; la fuente está en medio de la plaza.']]); }],
+      ['Ahora no puedo', () => say([['Doña Remedios', 'Ay, la juventud. Siempre con prisa para ir a ningún lado.']])]]]]);
+  }
+  if (S.jug === 1) return say([['Doña Remedios', 'La fuente, hijo, en el centro de la plaza. No tiene pérdida.']]);
+  if (S.jug === 2) {
+    S.jug = 0; S.remedios = true; jugMesh.visible = false; addRep(15, 'Ayudaste a Doña Remedios');
+    const lines = [['Doña Remedios', 'Ay, bendito seas. Hoy en día nadie hace nada sin cobrar.']];
+    if (!S.ate) { lines.push(['Doña Remedios', 'Toma, un pan del de ayer. Duro, pero honrado.']); return say(lines, () => eat('ganado')); }
+    lines.push(['Doña Remedios', 'Ya veo que comiste. Toma entonces mi bendición, que no es poco.']);
+    return say(lines);
+  }
+  say([['Doña Remedios', 'Ese padre Jerónimo dice que eras su mejor alumno, hasta que te fugaste. Lástima de cabeza tan bien puesta.']]);
+}
+function talkCentinela() {
+  say([['Marinero de guardia', 'Alto ahí. A la galeona no sube nadie sin licencia de la Casa de Contratación de Sevilla.'],
+       ['Marinero de guardia', 'Ni grumetes, ni curas, ni pícaros con cara de hambre. Circula.']]);
+}
+function talkAlguacil() { caughtByGuard(); }
+
+/* ================= Noche y sigilo ================= */
+function setNight(on) {
+  const P = on ? NIGHT : DAY; S.night = on;
+  scene.background.set(P.sky); scene.fog.color.set(P.fog); hemi.intensity = P.hemi; sun.intensity = P.dir; sun.color.set(P.dirC);
+  lamps.forEach((l) => { l.glass.material.emissive.set(on ? 0xffb060 : 0x000000); if (l.L) l.L.intensity = on ? 7 : 0; });
+  guardLight.intensity = on ? 6 : 0;
+}
+function startNight() {
+  S.mode = 'cut';
+  fadeTo(1, () => {
+    setNight(true);
+    hideNpc(centinela); hideNpc(capataz); hideNpc(catalina); hideNpc(vecina); hideNpc(pescadero); hideNpc(nino1); hideNpc(nino2); hideNpc(alguacil, false);
+    catEye.visible = catBubble.visible = vecBubble.visible = false;
+    marinero.g.position.set(13.7, 0, -4.5);
+    pedro.position.set(0, 0, -11); pedro.rotation.y = Math.PI;
+    fadeTo(0, () => { S.mode = 'play'; say([['', 'Cae la noche sobre Cádiz. La marea sube. En el muelle solo brilla el farol del alguacil.'],
+      ['', 'Llega a la pasarela de la galeona sin que el alguacil te vea. Escóndete detrás de las cajas y espera tu momento.']]); });
+  });
+}
+function caughtByGuard() {
+  if (S.mode !== 'play' || dlg.cur) return;
+  S.caught++; sfx.bad();
+  const lines = [['Alguacil del muelle', '¡Eh, tú! ¿Qué haces merodeando el muelle a estas horas? ¡Fuera de aquí, rata de puerto!']];
+  if (S.purse === 'kept') lines[0][2] = [['Ofrecerle los maravedís de la bolsa', () => {
+    S.endHow = 'soborno'; addRep(-5, 'Sobornaste al alguacil');
+    say([['Alguacil del muelle', '…Hmm. Esta noche tengo muy mala vista. Muy mala. Date prisa antes de que se me cure.']], () => endChapter());
+  }], ['Salir corriendo', () => sendBack()]];
+  else lines.push(['', 'El alguacil te arrastra de la oreja hasta la plaza.']);
+  say(lines, S.purse === 'kept' ? null : sendBack);
+}
+function sendBack() {
+  S.mode = 'cut';
+  fadeTo(1, () => { pedro.position.set(0, 0, -11); pedro.rotation.y = Math.PI; alguacil.g.position.set(-7, 0, -21.2); guard.i = 1; guard.wait = 0; fadeTo(0, () => { S.mode = 'play'; }); });
+}
+function updateGuard(dt) {
+  if (!S.night || alguacil.hidden) return;
+  const g = alguacil.g; let moving = false;
+  if (guard.wait > 0) {
+    guard.wait -= dt;
+    const look = guard.wait > 1.6 ? Math.PI : guard.wait > 0.8 ? 0 : guard.look; // mira al mar, luego a la plaza
+    g.rotation.y = angLerp(g.rotation.y, look, Math.min(1, dt * 5));
+  } else {
+    const [tx, tz] = guard.path[guard.i]; const dx = tx - g.position.x, dz = tz - g.position.z, d = Math.hypot(dx, dz);
+    if (d < 0.1) { guard.wait = 2.6; guard.look = Math.atan2(guard.path[1 - guard.i][0] - tx, 0); guard.i = 1 - guard.i; }
+    else { const sp = 2.1; g.position.x += dx / d * sp * dt; g.position.z += dz / d * sp * dt; faceTo(g, tx, tz, Math.min(1, dt * 8)); moving = true; }
+  }
+  animPerson(g, moving, clock.elapsedTime, dt);
+  // detección
+  const px = pedro.position.x, pz = pedro.position.z, dx = px - g.position.x, dz = pz - g.position.z, d = Math.hypot(dx, dz);
+  let seen = d < 0.9;
+  if (!seen && d < CONE_LEN) {
+    const fx = Math.sin(g.rotation.y), fz = Math.cos(g.rotation.y), ang = Math.acos(clamp((dx * fx + dz * fz) / d, -1, 1));
+    if (ang < CONE_HALF) seen = !colliders.some((c) => c.view && !c.off && segHits(g.position.x, g.position.z, px, pz, c));
+  }
+  cone.material.color.set(seen ? 0xff4040 : 0xffe066);
+  if (seen) caughtByGuard();
+}
+
+/* ================= Fin del capítulo ================= */
+const overlay = document.getElementById('overlay');
+function endChapter() {
+  if (S.mode === 'end' || S.mode === 'cut') return;
+  if (!S.endHow) S.endHow = 'sigilo';
+  S.mode = 'cut';
+  say([['', 'Pedro cruza la pasarela agachado, baja por la escotilla y encuentra la barrica nº 7.'],
+       ['Pedro', 'Huele a vino viejo y a sal. Afuera, Cádiz se apaga.'],
+       ['Pedro', 'Adiós, Chamijo. El que baje de este barco va a ser otro.']], () => {
+    hideNpc(alguacil); pedro.visible = false; S.mode = 'sail'; sailT = 0;
+  });
+}
+let sailT = 0;
+function showEnd() {
+  S.mode = 'end';
+  const how = { sigilo: 'Te colaste sin que nadie te viera', soborno: 'Compraste el silencio del alguacil' }[S.endHow];
+  overlay.innerHTML = `<h2>CAPÍTULO 1 COMPLETO</h2><h1>Cádiz, 1620</h1>
+    <p>Reputación final: ${S.rep}</p>
+    <p>El pan: ${{ robado: 'robado', ganado: 'ganado con trabajo', comprado: 'comprado con dinero ajeno' }[S.breadHow] || '—'} · La bolsa: ${{ returned: 'devuelta', kept: 'te la quedaste', none: 'nunca la encontraste', have: 'la llevas encima' }[S.purse]}</p>
+    <p>${how}</p>
+    <p style="margin-top:3em;color:#f6d36b">Continuará — Capítulo 2: La travesía</p><p>Pulsa ENTER para volver a jugar</p>`;
+}
+
+/* ================= Fundidos ================= */
+const fadeEl = document.getElementById('fade');
+function fadeTo(v, cb) { fadeEl.style.opacity = v; if (cb) setTimeout(cb, 650); }
+
+/* ================= Input ================= */
+const keys = {};
+addEventListener('keydown', (e) => {
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  keys[e.code] = true;
+  if (S.mode === 'title' && (e.code === 'Enter' || e.code === 'Space')) return startGame();
+  if (S.mode === 'end' && e.code === 'Enter') return location.reload();
+  if (dlg.cur) {
+    if (dlg.cur.choices && dlg.shown >= dlg.cur.text.length) {
+      if (['ArrowUp', 'KeyW'].includes(e.code)) { dlg.sel = (dlg.sel + dlg.cur.choices.length - 1) % dlg.cur.choices.length; blip(700, 0.03); }
+      if (['ArrowDown', 'KeyS'].includes(e.code)) { dlg.sel = (dlg.sel + 1) % dlg.cur.choices.length; blip(700, 0.03); }
+    }
+    if (['KeyE', 'Space', 'Enter', 'KeyZ'].includes(e.code)) dlgAction();
+    return;
+  }
+  if (S.mode === 'play' && ['KeyE', 'Space', 'KeyZ', 'Enter'].includes(e.code) && nearest) {
+    if (nearest.npc) { const n = nearest.npc; faceTo(pedro, n.g.position.x, n.g.position.z); if (n !== alguacil) faceTo(n.g, pedro.position.x, pedro.position.z); n.talk(); }
+    else nearest.item.act();
+  }
+});
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+document.getElementById('botWrap').addEventListener('pointerdown', () => { if (S.mode === 'title') startGame(); else if (dlg.cur) dlgAction(); });
+
+/* ================= Inicio ================= */
+function startGame() {
+  blip(440, 0.1); S.mode = 'cut'; overlay.innerHTML = '';
+  fadeTo(1, () => {
+    fadeTo(0, () => {
+      S.mode = 'play';
+      say([['', 'Cádiz, 1620. El puerto por donde salen las flotas hacia las Indias.'],
+        ['', 'Pedro Chamijo tiene dieciocho años. Nació en Arabal, cerca de Granada. No tiene padre, ni madre, ni un real en el bolsillo.'],
+        ['', 'Los jesuitas le enseñaron algunas letras antes de que se escapara del colegio. Desde entonces vive de su labia… y de lo que encuentra.'],
+        ['Pedro', 'Mis tripas suenan más fuerte que las campanas de la Compañía. Primero lo primero: comer.'],
+        ['', 'Muévete con WASD o las flechas. Habla y usa objetos con E o Espacio. Mira la pantalla de abajo: mapa, reputación y objetivos.']]);
+    });
+  });
+}
+overlay.innerHTML = '<h1>BOHÓRQUEZ</h1><h2>El Inca del Tucumán</h2><p style="margin-top:2.2em">Capítulo 1 · Cádiz, 1620</p><p style="margin-top:2.5em;animation:blink 1s steps(2) infinite">Pulsa ENTER</p>';
+
+/* ================= Pantalla inferior ================= */
+const bot = document.getElementById('bot'), B = bot.getContext('2d');
+const F = (s, b = false) => `${b ? 700 : 400} ${s}px "Pixelify Sans", monospace`;
+function wrap(text, x, y, maxW, lh) {
+  const words = text.split(' '); let line = '';
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (B.measureText(t).width > maxW && line) { B.fillText(line, x, y); y += lh; line = w; } else line = t; }
+  if (line) B.fillText(line, x, y); return y + lh;
+}
+function objectives() {
+  const o = [];
+  o.push([S.ate, 'Conseguir algo para comer']);
+  if (S.ate) {
+    o.push([S.canRead, 'Aprender a leer con el padre Jerónimo' + (S.pagesQuest && !S.canRead ? ` (${S.pages.size}/3 hojas)` : '')]);
+    o.push([S.cratesDone, 'Ayudar en el muelle']);
+    if (S.cratesDone && !S.manifest) o.push([S.rep >= 40, `Ganarse la confianza del puerto (rep. ${S.rep}/40)`]);
+    if (S.manifest) o.push([S.manifestRead, 'Leer el manifiesto de la galeona']);
+    if (S.night) o.push([false, 'Colarse en la galeona']);
+  }
+  const side = [];
+  if (S.jug > 0 || S.remedios) side.push([S.remedios, 'Agua para Doña Remedios']);
+  if (S.purse !== 'none') side.push([S.purse === 'returned' || S.purse === 'kept', 'La bolsa del ancla']);
+  return { o, side };
+}
+function markerTargets() {
+  const t = [];
+  for (const n of npcs) if (!n.hidden && n.news()) t.push([n.g.position.x, n.g.position.z]);
+  if (S.jug === 1) t.push([0, -4]);
+  if (S.night) t.push([3, -31]);
+  if (!S.ate && !t.length) t.push([-7, -5.4], [13.2, 7.5]);
+  return t;
+}
+function drawBottom(t) {
+  B.imageSmoothingEnabled = false;
+  B.fillStyle = '#e9dcb8'; B.fillRect(0, 0, 512, 384);
+  for (let i = 0; i < 140; i++) { B.fillStyle = `rgba(120,90,50,${0.05 + ((i * 37) % 7) / 100})`; B.fillRect((i * 97) % 512, (i * 61) % 384, 3, 2); }
+  B.strokeStyle = '#5a3d22'; B.lineWidth = 4; B.strokeRect(4, 4, 504, 376);
+  if (S.mode === 'title') {
+    B.fillStyle = '#5a3d22'; B.textAlign = 'center'; B.font = F(26, true); B.fillText('Pedro Chamijo', 256, 120);
+    B.font = F(16); B.fillText('llamado después Bohórquez,', 256, 150); B.fillText('Inca Hualpa', 256, 172);
+    B.font = F(14); B.fillStyle = '#8a6a42'; B.fillText('Granada · Cádiz · Lima · Potosí · Valdivia · Tucumán', 256, 230);
+    B.fillStyle = '#5a3d22'; B.font = F(18, true); if ((t * 2 | 0) % 2) B.fillText('▶ Toca aquí o pulsa ENTER', 256, 300);
+    B.textAlign = 'left'; return;
+  }
+  // cabecera
+  B.fillStyle = '#5a3d22'; B.font = F(18, true); B.fillText('CÁDIZ · 1620', 16, 30);
+  B.textAlign = 'right'; B.fillText(S.night ? '☾ Noche' : '☀ Día', 496, 30); B.textAlign = 'left';
+  // reputación
+  B.font = F(14, true); B.fillText('REPUTACIÓN', 16, 58);
+  const bx = 120, bw = 376; B.fillStyle = '#5a3d22'; B.fillRect(bx, 44, bw, 18); B.fillStyle = '#3a2a1a'; B.fillRect(bx + 2, 46, bw - 4, 14);
+  const rc = S.rep < 25 ? '#b2412c' : S.rep < 40 ? '#d59a2a' : '#4f9a4a';
+  B.fillStyle = rc; B.fillRect(bx + 2, 46, (bw - 4) * S.rep / 100, 14);
+  for (let i = 1; i < 10; i++) { B.fillStyle = '#0003'; B.fillRect(bx + 2 + (bw - 4) * i / 10, 46, 1, 14); }
+  B.fillStyle = '#fff8'; B.fillRect(bx + 2 + (bw - 4) * 0.4, 44, 2, 18);
+  B.fillStyle = '#f3e9cf'; B.font = F(12, true); B.fillText(S.rep, bx + 8, 58);
+  if (repFlash) { B.fillStyle = repFlash.n > 0 ? '#2f7a2c' : '#a02a1c'; B.font = F(13, true); B.textAlign = 'right';
+    B.fillText(`${repFlash.n > 0 ? '+' : ''}${repFlash.n} ${repFlash.why}`, 496, 80); B.textAlign = 'left'; }
+  // mapa
+  const mx = 14, my = 88, mw = 236, mh = 284;
+  const sc = Math.min(mw / (WORLD.x1 - WORLD.x0), mh / (WORLD.z1 - WORLD.z0));
+  const ox = mx + (mw - (WORLD.x1 - WORLD.x0) * sc) / 2, oz = my + (mh - (WORLD.z1 - WORLD.z0) * sc) / 2;
+  const P = (x, z) => [ox + (x - WORLD.x0) * sc, oz + (z - WORLD.z0) * sc];
+  B.fillStyle = '#5a3d22'; B.fillRect(mx - 3, my - 3, mw + 6, mh + 6);
+  B.fillStyle = S.night ? '#1a2a50' : '#3f7fb5'; B.fillRect(mx, my, mw, mh);
+  const [lx, lz] = P(WORLD.x0, -24); B.fillStyle = S.night ? '#6a6050' : '#cdbb92'; B.fillRect(lx, lz, (WORLD.x1 - WORLD.x0) * sc, (WORLD.z1 + 24) * sc);
+  const [dx0, dz0] = P(WORLD.x0, -24); B.fillStyle = S.night ? '#5a4a3a' : '#a8804e'; B.fillRect(dx0, dz0, (WORLD.x1 - WORLD.x0) * sc, 11 * sc);
+  for (const r of mapRects) { const [a, b] = P(r.x0, r.z0); B.fillStyle = S.night ? shade(r.c, 0.55) : r.c; B.fillRect(a, b, (r.x1 - r.x0) * sc, (r.z1 - r.z0) * sc);
+    B.strokeStyle = '#0002'; B.lineWidth = 1; B.strokeRect(a + 0.5, b + 0.5, (r.x1 - r.x0) * sc - 1, (r.z1 - r.z0) * sc - 1); }
+  for (const c of crates) { const [a, b] = P(c.i, c.j); B.fillStyle = '#7a4a22'; B.fillRect(a, b, sc, sc); }
+  for (const [i, j] of targets) { const [a, b] = P(i, j); B.strokeStyle = '#fff'; B.strokeRect(a, b, sc, sc); }
+  B.font = F(10); B.fillStyle = '#5a3d22';
+  const lbl = (s, x, z) => { const [a, b] = P(x, z); B.fillText(s, a, b); };
+  lbl('Colegio', -25, -5); lbl('Taberna', 16, -6); lbl('Plaza', -3, 0); lbl('Muelle', -14, -18);
+  B.fillStyle = S.night ? '#f3e9cf' : '#1d3a5a'; lbl('Galeona', 6, -38);
+  for (const n of npcs) if (!n.hidden) { const [a, b] = P(n.g.position.x, n.g.position.z); B.fillStyle = n.mapC; B.fillRect(a - 2, b - 2, 5, 5); }
+  if (S.night && !alguacil.hidden) { const g = alguacil.g, [a, b] = P(g.position.x, g.position.z);
+    B.fillStyle = '#ffe06655'; B.beginPath(); B.moveTo(a, b); B.arc(a, b, CONE_LEN * sc, Math.PI / 2 - g.rotation.y - CONE_HALF, Math.PI / 2 - g.rotation.y + CONE_HALF); B.fill(); }
+  const pulse = 3 + Math.sin(t * 6) * 1.5;
+  for (const [x, z] of markerTargets()) { const [a, b] = P(x, z); B.fillStyle = '#f6d36b'; B.strokeStyle = '#5a3d22'; B.lineWidth = 2;
+    B.beginPath(); B.arc(a, b - 8, pulse + 2, 0, Math.PI * 2); B.fill(); B.stroke(); }
+  { const [a, b] = P(pedro.position.x, pedro.position.z), r = pedro.rotation.y; B.fillStyle = '#d0302a'; B.strokeStyle = '#fff'; B.lineWidth = 1.5;
+    B.beginPath(); B.moveTo(a + Math.sin(r) * 8, b + Math.cos(r) * 8); B.lineTo(a + Math.sin(r + 2.4) * 6, b + Math.cos(r + 2.4) * 6); B.lineTo(a + Math.sin(r - 2.4) * 6, b + Math.cos(r - 2.4) * 6); B.closePath(); B.fill(); B.stroke(); }
+  // objetivos
+  const rx = 266, rw = 232; let y = 108;
+  B.fillStyle = '#5a3d22'; B.font = F(16, true); B.fillText('Objetivos', rx, y); y += 22;
+  const { o, side } = objectives();
+  B.font = F(13);
+  for (const [done, txt] of o) { B.fillStyle = done ? '#8a7a5a' : '#2b1d12'; B.fillText(done ? '✓' : '◆', rx, y); y = wrap(txt, rx + 16, y, rw - 16, 16) + 2; }
+  if (side.length) { y += 4; B.fillStyle = '#5a3d22'; B.font = F(14, true); B.fillText('Encargos', rx, y); y += 18; B.font = F(13);
+    for (const [done, txt] of side) { B.fillStyle = done ? '#8a7a5a' : '#2b1d12'; B.fillText(done ? '✓' : '◇', rx, y); y = wrap(txt, rx + 16, y, rw - 16, 16) + 2; } }
+  // morral
+  y = Math.max(y + 6, 300); B.fillStyle = '#5a3d22'; B.font = F(14, true); B.fillText('Morral', rx, y); y += 18; B.font = F(12);
+  const inv = [];
+  if (S.pages.size && !S.canRead) inv.push(`Hojas de crónica ×${S.pages.size}`);
+  if (S.jug === 1) inv.push('Cántaro vacío'); if (S.jug === 2) inv.push('Cántaro lleno');
+  if (S.purse === 'have') inv.push('Bolsa con un ancla'); if (S.purse === 'kept') inv.push('Maravedís (ajenos)');
+  if (S.manifest) inv.push('Manifiesto de carga'); if (S.canRead) inv.push('Sabe leer');
+  B.fillStyle = '#2b1d12'; B.fillText(inv.length ? inv.join(' · ') : '(vacío)', rx, y, rw);
+}
+
+/* ================= Bucle principal ================= */
+const clock = new THREE.Clock();
+let nearest = null; const hintEl = document.getElementById('hint');
+const camPos = new THREE.Vector3(0, 12, 26), camLook = new THREE.Vector3();
+let botAcc = 0;
+let lastFrame = 0;
+function loop() { requestAnimationFrame(loop); step(); }
+setInterval(() => { if (performance.now() - lastFrame > 80) step(); }, 33);
+function step() {
+  lastFrame = performance.now();
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  waterTex.offset.x += dt * 0.01; waterTex.offset.y += dt * 0.004;
+  ship.position.y = Math.sin(t * 0.9) * 0.06; ship.rotation.z = Math.sin(t * 0.6) * 0.015;
+  pageMeshes.forEach((m, i) => { m.rotation.y = t * 1.5 + i; m.position.y = 0.6 + Math.sin(t * 2 + i) * 0.12; });
+  purseM.rotation.y = t;
+  if (repFlash && (repFlash.t -= dt) <= 0) repFlash = null;
+  dlgUpdate(dt);
+
+  // Catalina alterna entre vigilar y chismear
+  if (!S.night) {
+    cat.t -= dt; if (cat.t <= 0) { cat.distracted = !cat.distracted; cat.t = cat.distracted ? 2.6 + Math.random() * 1.6 : 2.4 + Math.random() * 1.8; }
+    catalina.g.rotation.y = angLerp(catalina.g.rotation.y, cat.distracted ? -Math.PI / 2 : 0, Math.min(1, dt * 8));
+    catEye.visible = !cat.distracted && !S.ate; catBubble.visible = cat.distracted; vecBubble.visible = cat.distracted && Math.sin(t * 3) > 0;
+  }
+  for (const n of npcs) { if (n.hidden || n === alguacil) continue; n.excl.visible = n.news(); n.excl.position.y = 2.35 + Math.sin(t * 4) * 0.08; animPerson(n.g, false, t, dt);
+    n.g.userData.parts.head.rotation.y = Math.sin(t * 0.7 + n.home.x) * 0.15; }
+  alguacil.excl.visible = false;
+
+  if (S.mode === 'play' && !dlg.cur) {
+    // movimiento
+    let ix = 0, iz = 0;
+    if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
+    if (keys.KeyW || keys.ArrowUp) iz -= 1; if (keys.KeyS || keys.ArrowDown) iz += 1;
+    const len = Math.hypot(ix, iz), moving = len > 0;
+    if (moving) {
+      ix /= len; iz /= len;
+      const sp = (S.jug === 2 ? 2.6 : 4.2) * (keys.ShiftLeft || keys.ShiftRight ? 0.45 : 1);
+      const p = pedro.position; p.x += ix * sp * dt; p.z += iz * sp * dt;
+      // empujar cajas
+      const ax = Math.abs(ix) > Math.abs(iz), di = ax ? Math.sign(ix) : 0, dj = ax ? 0 : Math.sign(iz);
+      const front = crates.find((c) => { const cx = c.i + 0.5, cz = c.j + 0.5;
+        return ax ? Math.abs(p.z - cz) < 0.42 && (cx - p.x) * di > 0 && (cx - p.x) * di < 0.5 + player.r + 0.08
+                  : Math.abs(p.x - cx) < 0.42 && (cz - p.z) * dj > 0 && (cz - p.z) * dj < 0.5 + player.r + 0.08; });
+      if (front && !front.anim) { pushT += dt; if (pushT > 0.22) { pushT = 0; tryPush(front, di, dj); } } else pushT = 0;
+      collide(p, player.r);
+      pedro.rotation.y = angLerp(pedro.rotation.y, Math.atan2(ix, iz), Math.min(1, dt * 14));
+    }
+    animPerson(pedro, moving, t, dt);
+    // llegar a la galeona
+    if (S.night && pedro.position.x > 1.5 && Math.abs(pedro.position.z + 31) < 1.1) endChapter();
+    // más cercano
+    nearest = null; let best = 1.7;
+    for (const n of npcs) { if (n.hidden) continue; const d = Math.hypot(n.g.position.x - pedro.position.x, n.g.position.z - pedro.position.z); if (d < best) { best = d; nearest = { npc: n }; } }
+    for (const it of items) { if (!it.active()) continue; const d = Math.hypot(it.x - pedro.position.x, it.z - pedro.position.z); if (d < it.r && d < best + 0.6) { best = d; nearest = { item: it }; } }
+  } else { animPerson(pedro, false, t, dt); nearest = null; }
+  if (S.mode === 'play') updateGuard(dt);
+  for (const c of crates) if (c.anim > 0) { c.anim = Math.max(0, c.anim - dt * 5); const k = 1 - c.anim;
+    c.m.position.x = lerp(c.from[0], c.i + 0.5, k); c.m.position.z = lerp(c.from[1], c.j + 0.5, k); }
+  hintEl.style.display = nearest && !dlg.cur ? 'block' : 'none';
+  if (nearest) hintEl.textContent = 'E: ' + (nearest.npc ? (nearest.npc === alguacil ? '¡Cuidado!' : 'Hablar con ' + nearest.npc.name) : nearest.item.label);
+
+  // cámara
+  if (S.mode === 'title') {
+    camPos.set(Math.sin(t * 0.12) * 20, 10, -6 + Math.cos(t * 0.12) * 20); camLook.set(0, 1, -10);
+  } else if (S.mode === 'sail' || S.mode === 'end') {
+    sailT += dt; ship.position.z = -(Math.max(0, sailT - 1) ** 1.6) * 0.6; ship.position.x = 7.2 - Math.max(0, sailT - 1) * 0.4;
+    camPos.lerp(new THREE.Vector3(-4, 6, -18), dt * 0.8); camLook.lerp(new THREE.Vector3(ship.position.x, 3, ship.position.z - 31), dt * 2);
+    if (S.mode === 'sail' && sailT > 7) showEnd();
+  } else {
+    const target = new THREE.Vector3(pedro.position.x, 7.2, pedro.position.z + 9.5);
+    camPos.lerp(target, Math.min(1, dt * 6)); camLook.lerp(new THREE.Vector3(pedro.position.x, 1.0, pedro.position.z - 2.2), Math.min(1, dt * 6));
+  }
+  camera.position.copy(camPos); camera.lookAt(camLook);
+  renderer.render(scene, camera);
+  botAcc += dt; if (botAcc > 1 / 20) { botAcc = 0; drawBottom(t); }
+}
+document.fonts.ready.then(() => drawBottom(0));
+loop();
+if (location.search.includes('debug')) Object.assign(window, { S, pedro, crates, npcs, say, dlg, startNight });
+</script>
+</body>
+</html>
