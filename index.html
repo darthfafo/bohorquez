@@ -36,7 +36,11 @@
   #hint { position: absolute; right: 2%; top: 3%; background: #000a; color: #fff;
     padding: calc(var(--s) * 1px) calc(var(--s) * 4px); font-size: calc(var(--s) * 6.5px);
     border-radius: calc(var(--s) * 2px); display: none; }
-  #fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+  #fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.6s;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 12%; }
+  #fade p { margin: 0; color: #f3e9cf; font-size: calc(var(--s) * 11px); opacity: 0; transition: opacity 0.5s; }
+  #fade p.sub { margin-top: calc(var(--s) * 6px); font-size: calc(var(--s) * 6.5px); color: #b8a88a; }
+  #fade.show p { opacity: 1; }
   #overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
     justify-content: center; text-align: center; color: #f3e9cf; text-shadow: 0 2px 0 #000, 0 0 8px #000;
     pointer-events: none; }
@@ -636,12 +640,15 @@ function talkPadre() {
   }
   if (S.pages.size < 3) return say([['Padre Jerónimo', `Llevas ${S.pages.size} de las 3 hojas. El viento sopla hacia el mar y hacia los callejones; busca bien.`]]);
   if (!S.canRead) {
-    S.canRead = true; addRep(15, 'Aprendiste a leer');
-    return say([['Padre Jerónimo', '¡Las tres! Siéntate. A ver… esta es la A, como en «Amén». Esta es la O, como en «oro»…'],
-      ['', 'Pasan las horas en el patio del colegio. Las letras dejan de ser patas de mosca.'],
+    return say([['Padre Jerónimo', '¡Las tres! Siéntate, que esto va para largo. A ver… esta es la A, como en «Amén». Esta es la O, como en «oro»…'],
+      ['Pedro', '(La O de oro. Esa me la acuerdo seguro.)']], () => ellipsis(['Algunas semanas después…', 'Cada tarde, en el patio del colegio, Pedro copia letras con un carbón sobre una tabla.'], () => {
+      S.canRead = true; addRep(15, 'Aprendiste a leer');
+      say([['Padre Jerónimo', 'Ya lees de corrido, hijo. Mejor que la mitad de los escribanos del puerto.'],
+      ['Padre Jerónimo', 'Toma tus hojas. Léelas tú mismo, en voz alta.'],
       ['Pedro', PAGE_TEXT[0][0]], ['Pedro', PAGE_TEXT[1][0]], ['Pedro', PAGE_TEXT[2][0]],
       ['Pedro', 'Hijos del Sol… cerros de plata… Allí nadie sabe quién es uno. Allí un Chamijo podría ser… cualquier cosa.'],
       ['Padre Jerónimo', 'Cuidado con lo que sueñas, hijo. Las Indias se han tragado a hombres mejores que tú.']], checkManifest);
+    }));
   }
   say([['Padre Jerónimo', 'Que Dios te guarde, Pedro. Y que la pluma te sirva para el bien… aunque algo me dice que no.']]);
 }
@@ -788,6 +795,16 @@ function showEnd() {
 /* ================= Fundidos ================= */
 const fadeEl = document.getElementById('fade');
 function fadeTo(v, cb) { fadeEl.style.opacity = v; if (cb) setTimeout(cb, 650); }
+// Elipsis: pantalla negra con un texto, pasa el tiempo y se vuelve al mismo lugar
+function ellipsis(lines, cb) {
+  const prev = S.mode; S.mode = 'cut';
+  fadeEl.innerHTML = lines.map((l, i) => `<p class="${i ? 'sub' : ''}">${l}</p>`).join('');
+  fadeTo(1, () => {
+    fadeEl.classList.add('show'); blip(330, 0.3, 'triangle', 0.05);
+    setTimeout(() => { fadeEl.classList.remove('show');
+      setTimeout(() => fadeTo(0, () => { fadeEl.innerHTML = ''; S.mode = prev === 'cut' ? 'play' : prev; cb && cb(); }), 500); }, 3200);
+  });
+}
 
 /* ================= Input ================= */
 const keys = {};
