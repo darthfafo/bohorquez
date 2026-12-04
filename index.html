@@ -370,7 +370,7 @@ function segHits(ax, az, bx, bz, c) {
 
 /* ================= Mundo: Cádiz, 1620 ================= */
 const mapRects = []; // para el minimapa: {x0,z0,x1,z1,c}
-const WORLD = { x0: -27, x1: 26, z0: -40, z1: 20 };
+const WORLD = { x0: -31, x1: 29, z0: -40, z1: 20 }; // borde de la losa de tierra: más allá está el mar
 
 // Agua
 const waterTex = T.water;
@@ -390,7 +390,7 @@ mapRects.push({ x0: -2, z0: -37, x1: 2, z1: -24, c: '#a0703c' });
 // Límites del mapa y agua
 addCol(-40, -80, -2, -24, false); addCol(2, -80, 40, -31.55, false); addCol(2, -30.45, 40, -24, false); addCol(4.5, -32, 40, -30, false);
 addCol(-2, -80, 2, -37, false);
-addCol(-40, -80, WORLD.x0, 40, false); addCol(WORLD.x1, -80, 40, 40, false); addCol(-40, 19, 40, 40, false);
+addCol(-40, -80, WORLD.x0 + 0.3, 40, false); addCol(WORLD.x1 - 0.3, -80, 40, 40, false); addCol(-40, 19, 40, 40, false);
 
 // Edificios
 // Edificios que se vuelven transparentes cuando tapan a Pedro
@@ -457,9 +457,9 @@ building(-27, 0, -22, 8, 3); // casita oeste
 // Muro del fondo del callejón
 // Murallas de Cádiz sobre el mar, cerrando el sur
 { const stone = lam({ map: (() => { const t = T.sand.clone(); t.repeat.set(26, 1); t.needsUpdate = true; return t; })(), color: 0xcdbf9f });
-  mesh(new THREE.BoxGeometry(53, 1.3, 1), stone, -0.5, 0.65, 19.5);
-  for (let x = -26.5; x <= 25.5; x += 1.5) mesh(new THREE.BoxGeometry(0.8, 0.5, 1), lam({ color: 0xcdbf9f }), x, 1.55, 19.5);
-  mapRects.push({ x0: -27, z0: 19, x1: 26, z1: 20, c: '#a89878' }); }
+  mesh(new THREE.BoxGeometry(60, 1.3, 1), stone, -1, 0.65, 19.5);
+  for (let x = -30.5; x <= 28.5; x += 1.5) mesh(new THREE.BoxGeometry(0.8, 0.5, 1), lam({ color: 0xcdbf9f }), x, 1.55, 19.5);
+  mapRects.push({ x0: -31, z0: 19, x1: 29, z1: 20, c: '#a89878' }); }
 
 // Fuente de la plaza
 mesh(new THREE.CylinderGeometry(1.4, 1.5, 0.6, 8), col(0xd8cdb4), 0, 0.3, -4);
@@ -790,12 +790,23 @@ function stealBread() {
 }
 function talkCatalina() {
   if (S.ate) return say([['Catalina, panadera', S.breadHow === 'robado' ? 'Juraría que esta mañana me faltaba un pan… Tú no habrás visto nada, ¿verdad, muchacho?' : 'Buen día, Pedro. Pan del día, tierno como la conciencia de un fraile.']]);
+  if (clock.elapsedTime < cat.angryUntil) return say([['Catalina, panadera', '¡Tú! Ni te acerques a mi cesta, ratero. Tengo un ojo en el pan y el otro en ti.']]);
   const ch = [['Mirar el pan y suspirar', () => say([['Catalina, panadera', 'Mirar es gratis. Comer, dos maravedís.']])]];
   if (S.purse === 'kept') ch.unshift(['Comprar pan (2 maravedís)', () => { S.coinsUsed = true; say([['Catalina, panadera', 'Toma, y que te aproveche.']], () => eat('comprado')); }]);
-  say([['Catalina, panadera', 'Pan de Alcalá, recién salido del horno. ¿Compras o miras?', ch]]);
+  if (S.purse === 'have') ch.unshift(['Pagar con la bolsa que encontraste', () => {
+    S.purse = 'kept'; S.coinsUsed = true;
+    say([['Pedro', '(No es mía… pero el que la perdió seguro come todos los días.)'], ['Catalina, panadera', 'Toma, y que te aproveche. ¡Qué bolsa más bonita, con su ancla y todo!']], () => eat('comprado'));
+  }]);
+  say([['Catalina, panadera', S.caught ? 'Pan de Alcalá, recién salido del horno. Y esta vez, pagando, ¿eh?' : 'Pan de Alcalá, recién salido del horno. ¿Compras o miras?', ch]]);
 }
 function talkVecina() { say([['Vecina chismosa', '¿Sabes lo que dicen? Que esta noche zarpa la galeona de la flota de Tierra Firme. ¡Y que va llena de vino, aceite y polizones!'], ['Vecina chismosa', 'Bueno, polizones no dicen. Pero yo los huelo.']]); }
-function talkPescadero() { say([['Pescadero', 'Atún de almadraba, sardinas de la bahía… ¿No tienes un real? Entonces no me tapes el género, que espantas a los compradores.']]); }
+function talkPescadero() {
+  if (S.purse === 'have') return say([['Pescadero', 'Atún de almadraba, sardinas de la bahía… Eh, esa bolsa suena a maravedís. Y lleva un ancla bordada: eso es de marinero.'],
+    ['Pescadero', 'Si no es tuya, yo que tú preguntaba en la taberna. Los marineros pierden la bolsa y la memoria en la misma noche.']]);
+  if (S.purse === 'kept') return say([['Pescadero', '¿Y ahora tienes con qué pagar? Mira tú… Pero el atún de almadraba no es para bolsillos de pícaro.' + (S.ate ? ' Y no me digas de dónde salieron esas monedas, que no quiero saberlo.' : ' Prueba con el pan de Catalina.')]]);
+  if (S.ate) return say([['Pescadero', '¡Sardinas, sardinas frescas! Tú no compras, ya lo sé. Por lo menos no me tapes el género, que espantas a los compradores.']]);
+  say([['Pescadero', 'Atún de almadraba, sardinas de la bahía… ¿No tienes un real? Entonces no me tapes el género, que espantas a los compradores.']]);
+}
 function talkNinos() {
   say([['Niños jugando', '¡Shh! Estamos jugando a las cinco piedras. Tiras una arriba y agarras las otras antes de que caiga.'],
        ['Niños jugando', 'Mi abuelo dice que en las Indias juegan a lo mismo pero con otro nombre. ¿Tú has ido a las Indias?'],
@@ -803,6 +814,14 @@ function talkNinos() {
 }
 function talkPadre() {
   if (!S.ate) return say([['Padre Jerónimo', 'Pedro, hijo, tienes la cara del color de la cera. Con el estómago vacío no entra la doctrina. Come algo primero, y luego hablamos.']]);
+  if (!S.pagesQuest && S.pages.size) {
+    S.pagesQuest = true;
+    const intro = [['Padre Jerónimo', 'Ah, mi antiguo alumno… ¡Un momento! Esas hojas que asoman de tu camisa son de mi crónica de Indias. El levante me las arrancó esta mañana.']];
+    if (S.pages.size < 3) return say([...intro, ['Padre Jerónimo', `Eran tres y traes ${S.pages.size}. Tráeme las que faltan y terminamos aquellas lecciones que dejaste a medias. Un hombre que sabe leer tiene una llave que abre muchas puertas.`],
+      ['Pedro', '(Una llave… Eso me interesa más que la doctrina.)']]);
+    S.lessonNow = true;
+    return say([...intro, ['Padre Jerónimo', 'Y las tres, nada menos. Mereces un premio: terminemos aquellas lecciones que dejaste a medias.']], talkPadre);
+  }
   if (!S.pagesQuest) {
     S.pagesQuest = true;
     return say([['Padre Jerónimo', 'Ah, mi antiguo alumno. Te enseñé las letras a medias antes de que te escaparas del colegio… ¿te acuerdas?'],
@@ -812,7 +831,7 @@ function talkPadre() {
   }
   if (S.pages.size < 3) return say([['Padre Jerónimo', `Llevas ${S.pages.size} de las 3 hojas. El viento sopla hacia el mar y hacia los callejones; busca bien.`]]);
   if (!S.canRead) {
-    return say([['Padre Jerónimo', '¡Las tres! Siéntate, que esto va para largo. A ver… esta es la A, como en «Amén». Esta es la O, como en «oro»…'],
+    return say([['Padre Jerónimo', (S.lessonNow ? 'Siéntate' : '¡Las tres! Siéntate') + ', que esto va para largo. A ver… esta es la A, como en «Amén». Esta es la O, como en «oro»…'],
       ['Pedro', '(La O de oro. Esa me la acuerdo seguro.)']], () => ellipsis(['Algunas semanas después…', 'Cada tarde, en el patio del colegio, Pedro copia letras con un carbón sobre una tabla.'], () => {
       S.canRead = true; addRep(15, 'Aprendiste a leer');
       say([['Padre Jerónimo', 'Ya lees de corrido, hijo. Mejor que la mitad de los escribanos del puerto.'],
@@ -834,13 +853,14 @@ function talkCapataz() {
   if (!S.cratesDone) return say([['Mateo, capataz', '¿Se te trabaron las cajas?', [['Sigo intentando', null], ['Volver a ponerlas como estaban', () => { resetCrates(); say([['Mateo, capataz', 'Ahí las tienes. Piensa antes de empujar.']]); }]]]]);
   if (!S.manifest) {
     if (S.rep < 40) return say([['Mateo, capataz', 'Buen trabajo. Pero mira, aquí en el puerto la confianza se gana. Medio Cádiz no sabe ni cómo te llamas, y la otra mitad dice que eres un pícaro.'],
-      ['Mateo, capataz', 'Hazte un nombre en el barrio y vuelve. Entonces hablamos de cosas serias.'], ['', `(Necesitas reputación 40. Tienes ${S.rep}.)`]]);
+      ['Mateo, capataz', 'Hazte un nombre en el barrio y vuelve. Entonces hablamos de cosas serias.'], ['', `(Necesitas fama 40. Tienes ${S.rep}.)`]]);
     S.manifest = true;
     return say([['Mateo, capataz', 'Me han hablado bien de ti. Escucha: el escribano de la galeona se fue de borrachera y alguien tiene que repasar este manifiesto.'],
       ['', 'Mateo te da un papel lleno de números y sellos.'],
       ['Mateo, capataz', 'Yo no sé de letras. Si tú sabes, dime qué pone; si no, al menos no lo pierdas.']], checkManifest);
   }
-  say([['Mateo, capataz', S.night ? '' : 'Esta noche zarpa la galeona. Si fuera joven como tú…']]);
+  if (!S.manifestRead) return say([['Mateo, capataz', '¿Ya sabes qué pone el papel ese? Si tú tampoco sabes leer, el padre Jerónimo del colegio lee de corrido.']]);
+  say([['Mateo, capataz', 'Esta noche zarpa la galeona. Si fuera joven como tú…']]);
 }
 function checkManifest() {
   if (!S.manifest || S.manifestRead) return;
@@ -857,11 +877,15 @@ function talkMarinero() {
     ['Devolvérsela', () => { S.purse = 'returned'; addRep(10, 'Devolviste la bolsa'); say([['Bernal, marinero viejo', '¡Un muchacho honrado en Cádiz! Le diré a todo el muelle quién eres.'], ['Bernal, marinero viejo', 'Y un consejo de viejo: la galeona de esta noche lleva más toneles que tripulantes. Un mozo flaco cabe en cualquier parte.']]); }],
     ['«No sé de qué bolsa me habla»', () => { S.purse = 'kept'; say([['Bernal, marinero viejo', 'Hmm. Habría jurado… Bah, cosas del vino.'], ['Pedro', '(Unos cuantos maravedís. Pueden abrir puertas… o cerrar bocas.)']]); }]]]]);
   if (S.night) return say([['Bernal, marinero viejo', '¿Todavía por aquí? El alguacil hace la ronda de punta a punta del muelle. Se para en los extremos a mirar, y a veces se da vuelta de golpe, el muy zorro. Cuando veas que se frena, escóndete.']]);
-  say([['Bernal, marinero viejo', 'Tres veces crucé la mar océana. Vi Cartagena, Portobelo, y crucé el istmo a pie hasta Panamá con el agua al pecho.'],
+  const tale = [['Bernal, marinero viejo', 'Tres veces crucé la mar océana. Vi Cartagena, Portobelo, y crucé el istmo a pie hasta Panamá con el agua al pecho.'],
     ['Bernal, marinero viejo', 'Allá arriba, en el Perú, dicen que hay un reino escondido en la selva, el Paitití, más rico que el Cuzco. Nadie que lo buscó volvió contándolo.'],
-    ['Pedro', '(Nadie volvió… o nadie volvió a decir la verdad.)']]);
+    ['Pedro', '(Nadie volvió… o nadie volvió a decir la verdad.)']];
+  if (S.purse === 'none') tale.push(['Bernal, marinero viejo', 'Y para colmo anoche perdí mi bolsa, una de cuero con un ancla bordada. Volviendo de la taberna, por algún callejón… Si la ves, acuérdate de este viejo.']);
+  if (S.purse === 'kept') tale.push(['Bernal, marinero viejo', '¿Seguro que no viste una bolsa con un ancla? Juraría que la tenías tú…'], ['Pedro', '(Mejor cambiar de tema.)']);
+  say(tale);
 }
 function talkRemedios() {
+  if (S.night && S.jug === 0) return say([['Doña Remedios', S.remedios ? '¿Todavía despierto, hijo? Que la Virgen te acompañe, vayas adonde vayas.' : 'Es muy tarde, muchacho. Vete a dormir, que mañana me traes el agua.']]);
   if (S.jug === 0 && !S.remedios) {
     return say([['Doña Remedios', 'Muchacho, ¿tú no eres el chico del callejón? Mis rodillas ya no me llevan hasta la fuente…', [
       ['Le llevo el agua, doña', () => { S.jug = 1; say([['Doña Remedios', 'Dios te lo pague. Toma el cántaro; la fuente está en medio de la plaza.']]); }],
@@ -878,6 +902,7 @@ function talkRemedios() {
   say([['Doña Remedios', 'Ese padre Jerónimo dice que eras su mejor alumno, hasta que te fugaste. Lástima de cabeza tan bien puesta.']]);
 }
 function talkCentinela() {
+  if (S.plankBusts) return say([['Marinero de guardia', '¿Tú otra vez? Te tengo fichado, rata de muelle. Ni se te ocurra volver a pisar esa tabla.']]);
   say([['Marinero de guardia', 'Alto ahí. A la galeona no sube nadie sin licencia de la Casa de Contratación de Sevilla.'],
        ['Marinero de guardia', 'Ni grumetes, ni curas, ni pícaros con cara de hambre. Circula.']]);
 }
@@ -894,7 +919,7 @@ function plankBust() {
                  ['', 'El marinero te agarra del cogote y te devuelve al espigón de un empujón.']]
               : [['Marinero de guardia', '¿¡Otra vez tú!? ¡La próxima te tiro al agua, a ver si los peces te llevan a las Indias!'],
                  ['', 'Te baja de la oreja. Unos estibadores se ríen: en el puerto ya se habla del pícaro de la pasarela.']], () => {
-      if (!first) addRep(-3, 'Te echaron de la pasarela');
+      if (S.plankBusts === 2) addRep(-3, 'Te echaron de la pasarela');
       pedro.position.set(0, 0, -28.5); pedro.rotation.y = 0;
       centinela.g.position.set(centinela.home.x, 0, centinela.home.z); centinela.g.rotation.y = centinela.home.rot; chase = null; S.mode = 'play';
     });
@@ -924,12 +949,13 @@ function caughtByGuard() {
   if (S.mode !== 'play' || dlg.cur) return;
   S.caught++; sfx.bad();
   const lines = [['Alguacil del muelle', '¡Eh, tú! ¿Qué haces merodeando el muelle a estas horas? ¡Fuera de aquí, rata de puerto!']];
-  if (S.purse === 'kept') lines[0][2] = [['Ofrecerle los maravedís de la bolsa', () => {
-    S.endHow = 'soborno'; addRep(-5, 'Sobornaste al alguacil');
+  const coins = S.purse === 'kept' || S.purse === 'have';
+  if (coins) lines[0][2] = [['Ofrecerle los maravedís de la bolsa', () => {
+    S.purse = 'kept'; S.endHow = 'soborno'; addRep(-5, 'Sobornaste al alguacil');
     say([['Alguacil del muelle', '…Hmm. Esta noche tengo muy mala vista. Muy mala. Date prisa antes de que se me cure.']], () => endChapter());
   }], ['Salir corriendo', () => sendBack()]];
   else lines.push(['', 'El alguacil te arrastra de la oreja hasta la plaza.']);
-  say(lines, S.purse === 'kept' ? null : sendBack);
+  say(lines, coins ? null : sendBack);
 }
 function sendBack() {
   S.mode = 'cut';
@@ -981,7 +1007,7 @@ function showEnd() {
   S.mode = 'end'; localStorage.setItem('bohorquez.capitulo', Math.max(progress, 2));
   const how = { sigilo: 'Te colaste sin que nadie te viera', soborno: 'Compraste el silencio del alguacil' }[S.endHow];
   overlay.innerHTML = `<h2>CAPÍTULO 1 COMPLETO</h2><h1>Cádiz, 1620</h1>
-    <p>Reputación final: ${S.rep}</p>
+    <p>Fama final: ${S.rep}</p>
     <p>El pan: ${{ robado: 'robado', ganado: 'ganado con trabajo', comprado: 'comprado con dinero ajeno' }[S.breadHow] || '—'} · La bolsa: ${{ returned: 'devuelta', kept: 'te la quedaste', none: 'nunca la encontraste', have: 'la llevas encima' }[S.purse]}</p>
     <p>${how}</p>
     <p style="margin-top:3em;color:#f6d36b">Continuará — Capítulo 2: La travesía</p><p>${TOUCH ? 'Toca' : 'Pulsa ENTER'} para volver a jugar</p>`;
@@ -1147,17 +1173,17 @@ overlay.innerHTML = `<h1>BOHÓRQUEZ</h1><h2>El Inca del Tucumán</h2><p style="m
 
 /* ================= Zonas del mapa (se desbloquean al recorrerlas) ================= */
 const ZONES = [
-  { id: 'callejon', name: 'Callejón de Pedro', rects: [[-27, 8, 12, 20], [12, 12, 26, 20]],
+  { id: 'callejon', name: 'Callejón de Pedro', rects: [[-31, 8, 12, 20], [12, 12, 29, 20]],
     desc: 'Un hueco entre casas, al pie de la muralla. Aquí duerme Pedro sobre una esterilla, con el ruido del mar de fondo.' },
-  { id: 'colegio', name: 'Colegio de la Compañía', rects: [[-27, -12, -11, 0]],
+  { id: 'colegio', name: 'Colegio de la Compañía', rects: [[-31, -12, -11, 0]],
     desc: 'El colegio de los jesuitas. El padre Jerónimo le enseñó aquí a Pedro sus primeras letras, antes de que se escapara.' },
-  { id: 'taberna', name: 'Taberna del puerto', rects: [[12, -12, 26, -2]],
+  { id: 'taberna', name: 'Taberna del puerto', rects: [[12, -12, 29, -2]],
     desc: 'Huele a vino y a brea. Los marineros que vuelven de las Indias cuentan historias de oro, del istmo y del Paitití.' },
-  { id: 'este', name: 'Callejón del este', rects: [[12, -2, 26, 12]],
+  { id: 'este', name: 'Callejón del este', rects: [[12, -2, 29, 12]],
     desc: 'Un callejón tranquilo junto a la casa de Doña Remedios. A veces aparecen cosas que nadie reclama.' },
-  { id: 'plaza', name: 'Plaza del mercado', rects: [[-11, -12, 12, 8], [-27, 0, -11, 8]],
+  { id: 'plaza', name: 'Plaza del mercado', rects: [[-11, -12, 12, 8], [-31, 0, -11, 8]],
     desc: 'El corazón del barrio: la fuente, el puesto de pan de Catalina y el del pescadero. Aquí todo se sabe antes que en el cabildo.' },
-  { id: 'muelle', name: 'Muelle', rects: [[-27, -24, 26, -12]],
+  { id: 'muelle', name: 'Muelle', rects: [[-31, -24, 29, -12]],
     desc: 'Estibadores, cajas y barriles. Manda Mateo, el capataz. De noche, el alguacil hace la ronda con su farol.' },
   { id: 'galeona', name: 'Espigón y galeona', rects: [[-2, -40, 10, -24]],
     desc: 'La galeona de la flota de Tierra Firme, rumbo a Portobelo. Sin licencia de la Casa de Contratación no sube nadie.' },
@@ -1228,8 +1254,9 @@ function drawMap(ctx, w, h, cx, cz, sc, o = {}) {
     ctx.fillStyle = '#ffe06666'; ctx.beginPath(); ctx.moveTo(a, b); ctx.arc(a, b, CONE_LEN * sc, Math.PI / 2 - g.rotation.y - CONE_HALF, Math.PI / 2 - g.rotation.y + CONE_HALF); ctx.fill(); }
   if (o.labels) { ctx.font = F(o.labels, true); ctx.textAlign = 'center';
     for (const zn of ZONES) { if (!discovered.has(zn.id)) continue; const [x0, z0, x1, z1] = zn.rects[0], [a, b] = P((x0 + x1) / 2, (z0 + z1) / 2);
-      ctx.fillStyle = '#f3e9cfcc'; const tw = ctx.measureText(zn.name).width; ctx.fillRect(a - tw / 2 - 3, b - o.labels + 1, tw + 6, o.labels + 3);
-      ctx.fillStyle = zn.id === selZone ? '#8c2a22' : '#2b1d12'; ctx.fillText(zn.name, a, b); }
+      const tw = ctx.measureText(zn.name).width, ax = clamp(a, tw / 2 + 5, w - tw / 2 - 5);
+      ctx.fillStyle = '#f3e9cfcc'; ctx.fillRect(ax - tw / 2 - 3, b - o.labels + 1, tw + 6, o.labels + 3);
+      ctx.fillStyle = zn.id === selZone ? '#8c2a22' : '#2b1d12'; ctx.fillText(zn.name, ax, b); }
     ctx.textAlign = 'left'; }
   const pulse = 3 + Math.sin(clock.elapsedTime * 6) * 1.5, rad = Math.min(w, h) / 2 - 7;
   for (const [x, z] of markerTargets()) { let [a, b] = P(x, z);
@@ -1310,7 +1337,7 @@ function renderPanel() {
     } else {
       list = ROUTE.map((r, i) => i < progress ? `<div class="sel">◆ <b>${r.name}</b>${r.year ? ' · ' + r.year : ''}<br><small>${r.desc}</small></div>` : `<div class="locked">◇ ??? <small>(capítulo ${i + 1})</small></div>`).join('');
     }
-    const cw = mapView === 'cadiz' ? 424 : 480, chh = mapView === 'cadiz' ? 480 : 420;
+    const cw = mapView === 'cadiz' ? (WORLD.x1 - WORLD.x0) * 8 : 480, chh = mapView === 'cadiz' ? (WORLD.z1 - WORLD.z0) * 8 : 420;
     panelEl.innerHTML = `<h3>Mapa ${views} ${close}</h3><div class="mapwrap"><canvas id="bigmap" class="${mapView}" width="${cw}" height="${chh}"></canvas><div class="zones">${list}</div></div>`;
     drawPanelMap();
   }
@@ -1459,7 +1486,7 @@ if (OG) {
 scene.traverse((o) => { if (!o.isMesh) return; const m = [].concat(o.material)[0];
   if (m.isMeshBasicMaterial || m.transparent) return; o.castShadow = o !== water; o.receiveShadow = true; });
 loop();
-if (location.search.includes('debug')) Object.assign(window, { S, pedro, crates, npcs, say, dlg, startNight, guard, discovered, togglePanel, centinela, alguacil });
+if (location.search.includes('debug')) Object.assign(window, { S, pedro, crates, npcs, say, dlg, startNight, guard, discovered, togglePanel, centinela, alguacil, collide, colliders, player, items, cat, talkPadre, talkCatalina, talkPescadero, talkMarinero, talkCapataz, talkRemedios, catalina, marinero, padre, capataz, remedios, pescadero });
 </script>
 </body>
 </html>
