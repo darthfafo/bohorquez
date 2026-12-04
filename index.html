@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Bohórquez — Capítulo 1: Cádiz, 1620</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -50,6 +51,13 @@
   #ds.wide { display: flex; align-items: center; }
   #ds.wide .hinge { width: calc(var(--s) * 12px); height: calc(var(--s) * 192px); margin: calc(var(--s) * -6px) calc(var(--s) * 3px);
     background: linear-gradient(90deg, #1f1d24, #34313b 50%, #1f1d24); }
+  body.touch { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  body.touch #help .keys { display: none; }
+  body:not(.touch) #help .touchHelp { display: none; }
+  #joy { position: fixed; width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 50%;
+    border: 2px solid #f3e9cf88; background: #1d1b2255; pointer-events: none; display: none; z-index: 10; }
+  #joy i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px;
+    border-radius: 50%; background: #f3e9cfcc; box-shadow: 0 2px 6px #0008; }
   #help { font-size: 13px; opacity: 0.7; text-align: center; }
   kbd { background: #e9dcb8; color: #2b1d12; border-radius: 3px; padding: 0 5px; font-family: inherit; }
 </style>
@@ -67,17 +75,20 @@
   <div class="hinge"></div>
   <div class="screen" id="botWrap"><canvas id="bot" width="512" height="384"></canvas></div>
 </div>
-<div id="help"><kbd>WASD</kbd>/<kbd>flechas</kbd> mover · <kbd>E</kbd>/<kbd>Espacio</kbd> hablar, usar, avanzar · <kbd>Shift</kbd> caminar despacio · <kbd>Enter</kbd> empezar</div>
+<div id="help"><span class="keys"><kbd>WASD</kbd>/<kbd>flechas</kbd> mover · <kbd>E</kbd>/<kbd>Espacio</kbd> hablar, usar, avanzar · <kbd>Shift</kbd> caminar despacio · <kbd>Enter</kbd> empezar</span><span class="touchHelp">Mantené y deslizá para caminar · tocá para hablar, usar y avanzar</span></div>
+<div id="joy"><i></i></div>
 
 <script type="module">
 import * as THREE from 'three';
 
 /* ================= Escala tipo DS ================= */
+const TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches;
+if (TOUCH) document.body.classList.add('touch');
 function fit() {
-  // escala libre (no solo enteros) y, si la ventana es apaisada, pantallas lado a lado
-  const w = innerWidth - 24, h = innerHeight - 44;
+  // escala libre (no solo enteros); en compu apaisada, pantallas lado a lado; en celular, siempre una arriba de la otra
+  const w = innerWidth - (TOUCH ? 8 : 24), h = innerHeight - (TOUCH ? 30 : 44);
   const tall = Math.min(w / 268, h / 426), wide = Math.min(w / 548, h / 216);
-  const side = wide > tall * 1.1;
+  const side = !TOUCH && wide > tall * 1.1;
   document.getElementById('ds').classList.toggle('wide', side);
   document.documentElement.style.setProperty('--s', Math.max(0.6, side ? wide : tall).toFixed(3));
 }
@@ -789,7 +800,7 @@ function showEnd() {
     <p>Reputación final: ${S.rep}</p>
     <p>El pan: ${{ robado: 'robado', ganado: 'ganado con trabajo', comprado: 'comprado con dinero ajeno' }[S.breadHow] || '—'} · La bolsa: ${{ returned: 'devuelta', kept: 'te la quedaste', none: 'nunca la encontraste', have: 'la llevas encima' }[S.purse]}</p>
     <p>${how}</p>
-    <p style="margin-top:3em;color:#f6d36b">Continuará — Capítulo 2: La travesía</p><p>Pulsa ENTER para volver a jugar</p>`;
+    <p style="margin-top:3em;color:#f6d36b">Continuará — Capítulo 2: La travesía</p><p>${TOUCH ? 'Tocá' : 'Pulsa ENTER'} para volver a jugar</p>`;
 }
 
 /* ================= Fundidos ================= */
@@ -814,21 +825,61 @@ addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (S.mode === 'title' && (e.code === 'Enter' || e.code === 'Space')) return startGame();
   if (S.mode === 'end' && e.code === 'Enter') return location.reload();
-  if (dlg.cur) {
-    if (dlg.cur.choices && dlg.shown >= dlg.cur.text.length) {
-      if (['ArrowUp', 'KeyW'].includes(e.code)) { dlg.sel = (dlg.sel + dlg.cur.choices.length - 1) % dlg.cur.choices.length; blip(700, 0.03); }
-      if (['ArrowDown', 'KeyS'].includes(e.code)) { dlg.sel = (dlg.sel + 1) % dlg.cur.choices.length; blip(700, 0.03); }
-    }
-    if (['KeyE', 'Space', 'Enter', 'KeyZ'].includes(e.code)) dlgAction();
-    return;
-  }
-  if (S.mode === 'play' && ['KeyE', 'Space', 'KeyZ', 'Enter'].includes(e.code) && nearest) {
+  if (dlg.cur && ['ArrowUp', 'KeyW'].includes(e.code)) moveSel(-1);
+  if (dlg.cur && ['ArrowDown', 'KeyS'].includes(e.code)) moveSel(1);
+  if (['KeyE', 'Space', 'Enter', 'KeyZ'].includes(e.code)) action();
+});
+function moveSel(d) {
+  if (!dlg.cur || !dlg.cur.choices || dlg.shown < dlg.cur.text.length) return;
+  const n = dlg.cur.choices.length; dlg.sel = (dlg.sel + n + d) % n; blip(700, 0.03);
+}
+// lo que hace Espacio / Enter / E (y el toque corto en el celular)
+function action() {
+  if (S.mode === 'title') return startGame();
+  if (S.mode === 'end') return location.reload();
+  if (dlg.cur) return dlgAction();
+  if (S.mode === 'play' && nearest) {
     if (nearest.npc) { const n = nearest.npc; faceTo(pedro, n.g.position.x, n.g.position.z); if (n !== alguacil) faceTo(n.g, pedro.position.x, pedro.position.z); n.talk(); }
     else nearest.item.act();
   }
-});
+}
 addEventListener('keyup', (e) => { keys[e.code] = false; });
-document.getElementById('botWrap').addEventListener('pointerdown', () => { if (S.mode === 'title') startGame(); else if (dlg.cur) dlgAction(); });
+document.getElementById('botWrap').addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') return; if (S.mode === 'title') startGame(); else if (dlg.cur) dlgAction(); });
+
+/* ---- Táctil: joystick flotante donde apoyás el dedo + toque corto = acción ---- */
+const joy = { id: null, x0: 0, y0: 0, t0: 0, on: false, x: 0, y: 0, selLock: false };
+const joyEl = document.getElementById('joy'), joyKnob = joyEl.firstElementChild, JOY_R = 46;
+addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch' || joy.id !== null) return;
+  e.preventDefault();
+  Object.assign(joy, { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), on: false, x: 0, y: 0, selLock: false });
+}, { passive: false });
+addEventListener('pointermove', (e) => {
+  if (e.pointerId !== joy.id) return;
+  e.preventDefault();
+  let dx = e.clientX - joy.x0, dy = e.clientY - joy.y0, d = Math.hypot(dx, dy);
+  if (!joy.on && d > 12) { joy.on = true; joyEl.style.display = 'block'; }
+  if (!joy.on) return;
+  // si el dedo se va más allá del borde, la base lo sigue
+  if (d > JOY_R) { joy.x0 += dx * (1 - JOY_R / d); joy.y0 += dy * (1 - JOY_R / d); dx = e.clientX - joy.x0; dy = e.clientY - joy.y0; d = JOY_R; }
+  joyEl.style.left = joy.x0 + 'px'; joyEl.style.top = joy.y0 + 'px';
+  joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+  joy.x = dx / JOY_R; joy.y = dy / JOY_R;
+  // en un diálogo con opciones, deslizar arriba/abajo cambia la opción
+  if (dlg.cur) { if (Math.abs(joy.y) > 0.6 && !joy.selLock) { joy.selLock = true; moveSel(Math.sign(joy.y)); } else if (Math.abs(joy.y) < 0.3) joy.selLock = false; }
+}, { passive: false });
+function joyEnd(e) {
+  if (e.pointerId !== joy.id) return;
+  const tap = !joy.on && performance.now() - joy.t0 < 350;
+  joy.id = null; joy.on = false; joy.x = joy.y = 0; joyEl.style.display = 'none'; joyKnob.style.transform = '';
+  if (e.type !== 'pointerup' || !tap) return;
+  // tocar directamente una opción la elige
+  const ch = e.target.closest && e.target.closest('#dialog .choices div');
+  if (ch && dlg.cur && dlg.cur.choices) dlg.sel = [...ch.parentNode.children].indexOf(ch);
+  action();
+}
+addEventListener('pointerup', joyEnd); addEventListener('pointercancel', joyEnd);
+addEventListener('contextmenu', (e) => { if (TOUCH) e.preventDefault(); });
 
 /* ================= Inicio ================= */
 function startGame() {
@@ -844,7 +895,7 @@ function startGame() {
     });
   });
 }
-overlay.innerHTML = '<h1>BOHÓRQUEZ</h1><h2>El Inca del Tucumán</h2><p style="margin-top:2.2em">Capítulo 1 · Cádiz, 1620</p><p style="margin-top:2.5em;animation:blink 1s steps(2) infinite">Pulsa ENTER</p>';
+overlay.innerHTML = '<h1>BOHÓRQUEZ</h1><h2>El Inca del Tucumán</h2><p style="margin-top:2.2em">Capítulo 1 · Cádiz, 1620</p><p style="margin-top:2.5em;animation:blink 1s steps(2) infinite">' + (TOUCH ? 'Tocá para empezar' : 'Pulsa ENTER') + '</p>';
 
 /* ================= Pantalla inferior ================= */
 const bot = document.getElementById('bot'), B = bot.getContext('2d');
@@ -887,7 +938,7 @@ function drawBottom(t) {
     B.fillStyle = '#5a3d22'; B.textAlign = 'center'; B.font = F(26, true); B.fillText('Pedro Chamijo', 256, 120);
     B.font = F(16); B.fillText('llamado después Bohórquez,', 256, 150); B.fillText('Inca Hualpa', 256, 172);
     B.font = F(14); B.fillStyle = '#8a6a42'; B.fillText('Granada · Cádiz · Lima · Potosí · Valdivia · Tucumán', 256, 230);
-    B.fillStyle = '#5a3d22'; B.font = F(18, true); if ((t * 2 | 0) % 2) B.fillText('▶ Toca aquí o pulsa ENTER', 256, 300);
+    B.fillStyle = '#5a3d22'; B.font = F(18, true); if ((t * 2 | 0) % 2) B.fillText(TOUCH ? '▶ Tocá la pantalla' : '▶ Toca aquí o pulsa ENTER', 256, 300);
     B.textAlign = 'left'; return;
   }
   // cabecera
@@ -979,10 +1030,12 @@ function step() {
     let ix = 0, iz = 0;
     if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
     if (keys.KeyW || keys.ArrowUp) iz -= 1; if (keys.KeyS || keys.ArrowDown) iz += 1;
+    let amt = 1;
+    if (joy.on) { const m = Math.hypot(joy.x, joy.y); if (m > 0.2) { ix = joy.x; iz = joy.y; amt = Math.min(1, (m - 0.2) / 0.6 * 0.55 + 0.45); } }
     const len = Math.hypot(ix, iz), moving = len > 0;
     if (moving) {
       ix /= len; iz /= len;
-      const sp = (S.jug === 2 ? 2.6 : 4.2) * (keys.ShiftLeft || keys.ShiftRight ? 0.45 : 1);
+      const sp = (S.jug === 2 ? 2.6 : 4.2) * (keys.ShiftLeft || keys.ShiftRight ? 0.45 : 1) * amt;
       const p = pedro.position; p.x += ix * sp * dt; p.z += iz * sp * dt;
       // empujar cajas
       const ax = Math.abs(ix) > Math.abs(iz), di = ax ? Math.sign(ix) : 0, dj = ax ? 0 : Math.sign(iz);
@@ -1005,7 +1058,7 @@ function step() {
   for (const c of crates) if (c.anim > 0) { c.anim = Math.max(0, c.anim - dt * 5); const k = 1 - c.anim;
     c.m.position.x = lerp(c.from[0], c.i + 0.5, k); c.m.position.z = lerp(c.from[1], c.j + 0.5, k); }
   hintEl.style.display = nearest && !dlg.cur ? 'block' : 'none';
-  if (nearest) hintEl.textContent = 'E: ' + (nearest.npc ? (nearest.npc === alguacil ? '¡Cuidado!' : 'Hablar con ' + nearest.npc.name) : nearest.item.label);
+  if (nearest) hintEl.textContent = (TOUCH ? '👆 ' : 'E: ') + (nearest.npc ? (nearest.npc === alguacil ? '¡Cuidado!' : 'Hablar con ' + nearest.npc.name) : nearest.item.label);
 
   // cámara
   if (S.mode === 'title') {

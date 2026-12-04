@@ -12,6 +12,8 @@ Prototipo jugable del **Capítulo 1: Cádiz, 1620**.
 | WASD / flechas | Mover |
 | E / Espacio | Hablar, usar, avanzar diálogo |
 | Shift | Caminar despacio |
+| *Celular:* mantener y deslizar | Mover (joystick donde apoyás el dedo) |
+| *Celular:* toque corto | Hablar, usar, avanzar; tocar una opción la elige |
 | Enter | Empezar |
 
 ## Documentación
