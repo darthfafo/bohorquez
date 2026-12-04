@@ -43,6 +43,9 @@
   #overlay h1 { margin: 0; font-size: calc(var(--s) * 22px); letter-spacing: 1px; color: #f6d36b; }
   #overlay h2 { margin: calc(var(--s) * 2px) 0 0; font-size: calc(var(--s) * 8px); font-weight: 400; }
   #overlay p { margin: calc(var(--s) * 3px) 0 0; font-size: calc(var(--s) * 7px); }
+  #ds.wide { display: flex; align-items: center; }
+  #ds.wide .hinge { width: calc(var(--s) * 12px); height: calc(var(--s) * 192px); margin: calc(var(--s) * -6px) calc(var(--s) * 3px);
+    background: linear-gradient(90deg, #1f1d24, #34313b 50%, #1f1d24); }
   #help { font-size: 13px; opacity: 0.7; text-align: center; }
   kbd { background: #e9dcb8; color: #2b1d12; border-radius: 3px; padding: 0 5px; font-family: inherit; }
 </style>
@@ -67,8 +70,12 @@ import * as THREE from 'three';
 
 /* ================= Escala tipo DS ================= */
 function fit() {
-  const s = Math.max(1, Math.min(Math.floor((innerHeight - 70) / (192 * 2 + 36)), Math.floor((innerWidth - 30) / 268)));
-  document.documentElement.style.setProperty('--s', s);
+  // escala libre (no solo enteros) y, si la ventana es apaisada, pantallas lado a lado
+  const w = innerWidth - 24, h = innerHeight - 44;
+  const tall = Math.min(w / 268, h / 426), wide = Math.min(w / 548, h / 216);
+  const side = wide > tall * 1.1;
+  document.getElementById('ds').classList.toggle('wide', side);
+  document.documentElement.style.setProperty('--s', Math.max(0.6, side ? wide : tall).toFixed(3));
 }
 addEventListener('resize', fit); fit();
 
