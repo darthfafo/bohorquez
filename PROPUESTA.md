@@ -8,8 +8,10 @@ Para jugar, abrí `index.html` desde un servidor local (por ejemplo, `python3 -m
 ### Concepto
 Aventura 3D de exploración al estilo Nintendo DS: dos pantallas, render interno de 256×192 escalado en píxeles, low-poly, texturas pixeladas y niebla. Las referencias del guion son Pokémon, Undertale y Chubut 1865. No hay combate. El jugador habla, hace mandados, toma decisiones morales y administra su **reputación**.
 
-- **Pantalla de arriba:** el mundo en 3D, con cámara en tercera persona a 3/4 y diálogos en cuadro de pergamino.
-- **Pantalla de abajo:** mapa del barrio con marcadores de objetivo, barra de reputación, objetivos, encargos y morral.
+- **Una sola pantalla:** el mundo en 3D, con cámara en tercera persona a 3/4 y diálogos en cuadro de pergamino. Arriba, pestañas **Controles · Mapa · Objetivos · Inventario**; en la esquina, un minimapa redondo, la barra de fama y el objetivo actual.
+- **Mapa general:** las zonas de Cádiz se desbloquean al recorrerlas, cada una con su descripción. La vista «El viaje» muestra la ruta hasta Tucumán y se va abriendo capítulo a capítulo.
+- **Placa de capítulo** al estilo de las campañas de Age of Empires II: un mapa de época de fondo, texto de contexto y las habilidades de Pedro.
+- **Objetivo permanente:** «Siempre: cuida tu fama», como el «Juana debe sobrevivir» del Age.
 
 ### Historia del capítulo
 Pedro Chamijo tiene 18 años y es huérfano, nacido en Arabal (Granada). Vive en un callejón del puerto de Cádiz, de donde salen las flotas a las Indias. Los jesuitas le enseñaron algunas letras antes de que se escapara del colegio. El capítulo termina cuando Pedro se cuela como polizón en la galeona de la flota de Tierra Firme rumbo a Portobelo. Eso enlaza con el Capítulo 2, la travesía, y después con el cruce del istmo.
