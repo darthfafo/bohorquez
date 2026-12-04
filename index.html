@@ -202,7 +202,7 @@ function segHits(ax, az, bx, bz, c) {
 
 /* ================= Mundo: Cádiz, 1620 ================= */
 const mapRects = []; // para el minimapa: {x0,z0,x1,z1,c}
-const WORLD = { x0: -28, x1: 26, z0: -40, z1: 20 };
+const WORLD = { x0: -27, x1: 26, z0: -40, z1: 20 };
 
 // Agua
 const waterTex = T.water;
@@ -222,34 +222,58 @@ mapRects.push({ x0: -2, z0: -37, x1: 2, z1: -24, c: '#a0703c' });
 // Límites del mapa y agua
 addCol(-40, -80, -2, -24, false); addCol(2, -80, 40, -32, false); addCol(2, -30, 40, -24, false); addCol(4.5, -32, 40, -30, false);
 addCol(-2, -80, 2, -37, false);
-addCol(-40, -80, WORLD.x0, 40, false); addCol(WORLD.x1, -80, 40, 40, false); addCol(-40, WORLD.z1, 40, 40, false);
+addCol(-40, -80, WORLD.x0, 40, false); addCol(WORLD.x1, -80, 40, 40, false); addCol(-40, 19, 40, 40, false);
 
 // Edificios
+// Edificios que se vuelven transparentes cuando tapan a Pedro
+const buildings = [], occMeshes = [];
+function occluder(rec, m) { m.userData.bld = rec; rec.meshes.push(m); occMeshes.push(m); return m; }
 function building(x0, z0, x1, z1, h, o = {}) {
+  const rec = { meshes: [], f: 1, hit: false }; buildings.push(rec);
+  const add = (m) => occluder(rec, m);
   const w = x1 - x0, d = z1 - z0, wallM = texMat(o.ochre ? T.ochreWin : T.window, 1, 1), plain = texMat(o.ochre ? T.ochre : T.wall);
   const g = boxGeo(w, h, d, 2);
-  const m = mesh(g, [wallM, wallM, texMat(T.roof), plain, wallM, wallM], (x0 + x1) / 2, h / 2, (z0 + z1) / 2);
+  add(mesh(g, [wallM, wallM, texMat(T.roof), plain, wallM, wallM], (x0 + x1) / 2, h / 2, (z0 + z1) / 2));
   // pretil de la azotea
   const cap = o.ochre ? 0xd9b46f : 0xe9e1cf;
-  mesh(new THREE.BoxGeometry(w + 0.2, 0.25, d + 0.2), col(cap), (x0 + x1) / 2, h + 0.12, (z0 + z1) / 2);
-  mesh(new THREE.BoxGeometry(w + 0.04, 0.5, d + 0.04), col(o.ochre ? 0xb48a48 : 0xcfc6b2), (x0 + x1) / 2, 0.25, (z0 + z1) / 2);
+  add(mesh(new THREE.BoxGeometry(w + 0.2, 0.25, d + 0.2), lam({ color: cap }), (x0 + x1) / 2, h + 0.12, (z0 + z1) / 2));
+  add(mesh(new THREE.BoxGeometry(w + 0.04, 0.5, d + 0.04), lam({ color: o.ochre ? 0xb48a48 : 0xcfc6b2 }), (x0 + x1) / 2, 0.25, (z0 + z1) / 2));
   if (o.tower) { // torre mirador gaditana
-    const [tx, tz] = o.tower; mesh(boxGeo(1.6, 2.2, 1.6, 1), texMat(T.window), tx, h + 1.1, tz);
-    mesh(new THREE.BoxGeometry(1.8, 0.2, 1.8), col(cap), tx, h + 2.3, tz);
+    const [tx, tz] = o.tower; add(mesh(boxGeo(1.6, 2.2, 1.6, 1), texMat(T.window), tx, h + 1.1, tz));
+    add(mesh(new THREE.BoxGeometry(1.8, 0.2, 1.8), lam({ color: cap }), tx, h + 2.3, tz));
   }
   if (o.door) { const [side, at] = o.door; const dm = lam({ map: T.door });
     const dg = new THREE.BoxGeometry(side === 'e' || side === 'w' ? 0.12 : 1.3, 2.1, side === 'e' || side === 'w' ? 1.3 : 0.12);
-    if (side === 'e') mesh(dg, dm, x1 + 0.03, 1.05, at); if (side === 'w') mesh(dg, dm, x0 - 0.03, 1.05, at);
-    if (side === 's') mesh(dg, dm, at, 1.05, z1 + 0.03); if (side === 'n') mesh(dg, dm, at, 1.05, z0 - 0.03); }
+    const dx = side === 'e' ? x1 + 0.03 : side === 'w' ? x0 - 0.03 : at, dz = side === 's' ? z1 + 0.03 : side === 'n' ? z0 - 0.03 : at;
+    add(mesh(dg, dm, dx, 1.05, dz)); }
   addCol(x0, z0, x1, z1, true); mapRects.push({ x0, z0, x1, z1, c: o.ochre ? '#d9b46f' : '#f4efe2' });
-  return m;
+  return rec;
+}
+const occRay = new THREE.Raycaster(), occDir = new THREE.Vector3(), occTarget = new THREE.Vector3();
+function updateOcclusion(dt) {
+  for (const b of buildings) b.hit = false;
+  if (S.mode === 'play' || S.mode === 'cut') for (const y of [0.4, 1.5]) {
+    occTarget.set(pedro.position.x, y, pedro.position.z);
+    occDir.subVectors(occTarget, camera.position); const dist = occDir.length(); occDir.normalize();
+    occRay.set(camera.position, occDir); occRay.far = dist - 0.3;
+    for (const h of occRay.intersectObjects(occMeshes, false)) h.object.userData.bld.hit = true;
+  }
+  for (const b of buildings) {
+    const target = b.hit ? 0.15 : 1; if (Math.abs(b.f - target) < 0.005) continue;
+    b.f = lerp(b.f, target, Math.min(1, dt * 10)); if (Math.abs(b.f - target) < 0.01) b.f = target;
+    const solid = b.f >= 1;
+    for (const m of b.meshes) for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
+      if (mt.transparent === solid) { mt.transparent = !solid; mt.depthWrite = solid; mt.needsUpdate = true; }
+      mt.opacity = b.f;
+    }
+  }
 }
 // Colegio de la Compañía (jesuitas)
-building(-27, -12, -14, 0, 5, { ochre: true, door: ['e', -6] });
-mesh(boxGeo(2.4, 4, 2.4, 1), texMat(T.ochreWin), -24, 7, -9); mesh(new THREE.ConeGeometry(1.9, 1.6, 4), col(0xb5523b), -24, 9.8, -9).rotation.y = Math.PI / 4;
-mesh(new THREE.BoxGeometry(0.15, 1.2, 0.15), col(0x2b2b2b), -24, 11.1, -9); mesh(new THREE.BoxGeometry(0.7, 0.15, 0.15), col(0x2b2b2b), -24, 11.3, -9);
+const colegio = building(-27, -12, -14, 0, 5, { ochre: true, door: ['e', -6] });
+occluder(colegio, mesh(boxGeo(2.4, 4, 2.4, 1), texMat(T.ochreWin), -24, 7, -9)); occluder(colegio, mesh(new THREE.ConeGeometry(1.9, 1.6, 4), lam({ color: 0xb5523b }), -24, 9.8, -9)).rotation.y = Math.PI / 4;
+occluder(colegio, mesh(new THREE.BoxGeometry(0.15, 1.2, 0.15), lam({ color: 0x2b2b2b }), -24, 11.1, -9)); occluder(colegio, mesh(new THREE.BoxGeometry(0.7, 0.15, 0.15), lam({ color: 0x2b2b2b }), -24, 11.3, -9));
 // Taberna
-building(15, -12, 25, -2, 3.6, { door: ['w', -7], tower: [22, -9] });
+building(15, -12, 26, -2, 3.6, { door: ['w', -7], tower: [22, -9] });
 mesh(new THREE.BoxGeometry(0.1, 0.8, 1.6), col(0x6e4622), 14.85, 2.9, -7); // cartel
 // Casa de Doña Remedios
 building(14, 4, 22, 12, 3.4, { door: ['w', 7.5] });
@@ -259,11 +283,15 @@ building(18, -23, 26, -15, 4, { ochre: true, door: ['w', -19] });
 // Manzanas del sur (callejón de Pedro)
 building(-27, 8, -4, 19, 3.8, { tower: [-12, 12] });
 building(4, 10, 13, 19, 3.6, { tower: [9, 15] });
-building(13, 13, 26, 19, 3.2);
+building(13, 12, 26, 19, 3.2);
 building(22, 4, 26, 12, 4.2);
-building(-27, 0.8, -22, 8, 3); // casita oeste
+building(-27, 0, -22, 8, 3); // casita oeste
 // Muro del fondo del callejón
-addCol(-4, 18.9, 4, 20, true);
+// Murallas de Cádiz sobre el mar, cerrando el sur
+{ const stone = lam({ map: (() => { const t = T.sand.clone(); t.repeat.set(26, 1); t.needsUpdate = true; return t; })(), color: 0xcdbf9f });
+  mesh(new THREE.BoxGeometry(53, 1.3, 1), stone, -0.5, 0.65, 19.5);
+  for (let x = -26.5; x <= 25.5; x += 1.5) mesh(new THREE.BoxGeometry(0.8, 0.5, 1), lam({ color: 0xcdbf9f }), x, 1.55, 19.5);
+  mapRects.push({ x0: -27, z0: 19, x1: 26, z1: 20, c: '#a89878' }); }
 
 // Fuente de la plaza
 mesh(new THREE.CylinderGeometry(1.4, 1.5, 0.6, 8), col(0xd8cdb4), 0, 0.3, -4);
@@ -829,6 +857,7 @@ function markerTargets() {
   for (const n of npcs) if (!n.hidden && n.news()) t.push([n.g.position.x, n.g.position.z]);
   if (S.jug === 1) t.push([0, -4]);
   if (S.night) t.push([3, -31]);
+  if (S.pagesQuest && !S.canRead) [[2.6, -0.6], [-9.2, -21.6], [-21.5, 4.2]].forEach((pp, i) => { if (!S.pages.has(i)) t.push(pp); });
   if (!S.ate && !t.length) t.push([-7, -5.4], [13.2, 7.5]);
   return t;
 }
@@ -972,7 +1001,8 @@ function step() {
     const target = new THREE.Vector3(pedro.position.x, 7.2, pedro.position.z + 9.5);
     camPos.lerp(target, Math.min(1, dt * 6)); camLook.lerp(new THREE.Vector3(pedro.position.x, 1.0, pedro.position.z - 2.2), Math.min(1, dt * 6));
   }
-  camera.position.copy(camPos); camera.lookAt(camLook);
+  camera.position.copy(camPos); camera.lookAt(camLook); camera.updateMatrixWorld();
+  updateOcclusion(dt);
   renderer.render(scene, camera);
   botAcc += dt; if (botAcc > 1 / 20) { botAcc = 0; drawBottom(t); }
 }
