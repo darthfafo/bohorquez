@@ -1064,7 +1064,7 @@ function action() {
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 // Clics (mouse y toques): pestañas, minimapa, zonas del mapa; con mouse, clic en la pantalla = avanzar
 let lastTouch = 0;
-const UI = '#tabs, #mini, #panel, #plate';
+const UI = '#tabs, #mini, #panel'; // la placa no: sus toques van por joyEnd como cualquier toque corto
 document.addEventListener('click', (e) => {
   const tg = e.target.closest ? e.target : document.body;
   const tab = tg.closest('[data-tab]'); if (tab) return togglePanel(tab.dataset.tab);
@@ -1083,8 +1083,7 @@ const joy = { id: null, x0: 0, y0: 0, t0: 0, on: false, x: 0, y: 0, selLock: fal
 const joyEl = document.getElementById('joy'), joyKnob = joyEl.firstElementChild, JOY_R = 46;
 addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'touch' || joy.id !== null) return;
-  lastTouch = performance.now();
-  if (e.target.closest && e.target.closest(UI)) return; // pestañas y paneles se manejan con click (y se pueden scrollear)
+  if (e.target.closest && e.target.closest(UI)) return; // pestañas y paneles: se resuelven con click (y se pueden scrollear)
   e.preventDefault();
   Object.assign(joy, { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), on: false, x: 0, y: 0, selLock: false });
 }, { passive: false });
@@ -1092,7 +1091,7 @@ addEventListener('pointermove', (e) => {
   if (e.pointerId !== joy.id) return;
   e.preventDefault();
   let dx = e.clientX - joy.x0, dy = e.clientY - joy.y0, d = Math.hypot(dx, dy);
-  if (!joy.on && d > 12) { joy.on = true; joyEl.style.display = 'block'; }
+  if (!joy.on && d > 12) { joy.on = true; if (S.mode === 'play') joyEl.style.display = 'block'; }
   if (!joy.on) return;
   // si el dedo se va más allá del borde, la base lo sigue
   if (d > JOY_R) { joy.x0 += dx * (1 - JOY_R / d); joy.y0 += dy * (1 - JOY_R / d); dx = e.clientX - joy.x0; dy = e.clientY - joy.y0; d = JOY_R; }
