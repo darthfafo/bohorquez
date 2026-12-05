@@ -374,11 +374,13 @@ function segHits(ax, az, bx, bz, c) {
 const mapRects = []; // para el minimapa: {x0,z0,x1,z1,c}
 const WORLD = { x0: -71, x1: 55, z0: -40, z1: 20 }; // borde de la tierra: más allá está el mar
 // Tierra para el minimapa: el puerto, el barrio de Santa María (oeste), La Caleta (este) y el muelle de tablas
-const LAND = [[-31, -24, 29, 22, '#cdbb92'], [-71, -16, -31, 22, '#c7b48c'], [29, -20, 55, 22, '#e2cc8e'], [-31, -24, 29, -13, '#a8804e']];
+const LAND = [[-200, -16, -71, 200, '#bfae86'], [55, -20, 200, 200, '#bfae86'], [-200, 22, 200, 200, '#b8a878'], [-31, -24, 29, 22, '#cdbb92'], [-71, -16, -31, 22, '#c7b48c'], [29, -20, 55, 22, '#e2cc8e'], [-31, -24, 29, -13, '#a8804e']];
 
 // Agua
 const waterTex = T.water;
-const water = mesh(new THREE.PlaneGeometry(220, 220), lam({ map: waterTex }), 0, -0.7, -60);
+// el mar solo está al norte: la bahía. Al oeste, al este y al sur sigue la tierra.
+waterTex.repeat.set(72, 36);
+const water = mesh(new THREE.PlaneGeometry(400, 200), lam({ map: waterTex }), 0, -0.7, -110);
 water.rotation.x = -Math.PI / 2;
 // Tierra (losa) y empedrado
 mesh(boxGeo(60, 1.2, 46, 2), [texMat(T.sand, 1, 1), texMat(T.sand, 1, 1), texMat(T.cobble), col(0x6b5a40), texMat(T.sand), texMat(T.sand)], -1, -0.6, -1);
@@ -481,7 +483,14 @@ building(-52, 10, -36, 19, 3.4);
 building(-71, -16, -62, -4, 3.6, { ochre: true });
 // La Caleta: el castillo de Santa Catalina (no se entra)
 building(46, -20, 55, -9, 4.6, { stone: true });
-// Murallas de Cádiz sobre el mar, cerrando el sur
+// Más allá de los bordes: la ciudad sigue al oeste y al este, y al sur, extramuros, el campo
+for (const [x0, z0, x1, z1] of [[-200, -16, -71, 22], [55, -20, 200, 22], [-200, 22, 200, 200]]) {
+  const w = x1 - x0, d = z1 - z0;
+  mesh(boxGeo(w, 1.2, d, 2), texMat(T.sand, 1, 1, { color: z0 >= 22 ? 0xc8b890 : 0xe0d4b8 }), (x0 + x1) / 2, -0.61, (z0 + z1) / 2);
+}
+building(-80, -16, -71, -6, 4.2, { ochre: true }); building(-80, -6, -71, 4, 3.6, { tower: [-75, -1] }); building(-80, 4, -71, 19.5, 3.2);
+building(55, -20, 64, -9, 3.6, { stone: true }); building(55, -9, 64, 2, 3.4, { tower: [60, -4] }); building(55, 2, 64, 12, 4, { ochre: true }); building(55, 12, 64, 19.5, 3.2);
+// Murallas de Cádiz, cerrando el sur
 { const stone = lam({ map: (() => { const t = T.sand.clone(); t.repeat.set(55, 1); t.needsUpdate = true; return t; })(), color: 0xcdbf9f });
   mesh(new THREE.BoxGeometry(126, 1.3, 1), stone, -8, 0.65, 19.5);
   for (let x = -70.5; x <= 54.5; x += 1.5) mesh(new THREE.BoxGeometry(0.8, 0.5, 1), lam({ color: 0xcdbf9f }), x, 1.55, 19.5);
@@ -556,7 +565,7 @@ function boat(x, z, along) {
   const [hw, hd] = along ? [0.8, 2.6] : [2.6, 0.8]; addCol(x - hw, z - hd, x + hw, z + hd, true);
   mapRects.push({ x0: x - hw, z0: z - hd, x1: x + hw, z1: z + hd, c: '#5e3b20' });
 }
-boat(36, -14, true); boat(40.5, -10, true); boat(51, 3, false); boat(33, -1, false);
+boat(36, -14, true); boat(40.5, -10, true); boat(42, -17.2, false); boat(33, -1, false);
 for (const x of [42, 45]) { mesh(new THREE.BoxGeometry(0.1, 1.8, 0.1), col(0x5a3418), x, 0.9, -3); addCol(x - 0.1, -3.1, x + 0.1, -2.9, false); }
 { const net = mesh(new THREE.PlaneGeometry(2.9, 1.4), lam({ color: 0x6b7a5a, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }), 43.5, 1.1, -3); }
 mesh(new THREE.BoxGeometry(2.4, 0.15, 1.6), col(0x6b7a5a), 37.5, 0.08, -5.8);
@@ -799,8 +808,8 @@ const pescador1 = npc('pescador', 'Pescador', 35, -5.2, -0.6, { shirt: 0xcfd6d8,
 const pescador2 = npc('pescadorv', 'Pescador viejo', 37.6, -7.2, -2.2, { shirt: 0xb8b0a0, pants: 0x3a4a5a, hair: 0xcccccc, beard: 0xcccccc, skin: 0xb87a4e }, talkPescador2, { day: true });
 const soldado = npc('soldado', 'Soldado del castillo', 44.8, -12, -Math.PI / 2, { shirt: 0xd8c070, vest: 0x8a2a22, sleeve: 0xd8c070, pants: 0x3a3028, hair: 0x2a1a10, beard: 0x2a1a10, hat: 'wide', hatC: 0x2a2a2a }, talkSoldado, { day: true });
 { const pike = mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.2, 4), col(0x5a3418), 0, -0.2, 0.1, soldado.g.userData.parts.armR); pike.position.y = 0.6; }
-const ninoPesca = npc('ninopesca', 'Niño pescando', 53.4, 14, Math.PI / 2, { shirt: 0xe0d4b8, pants: 0x5a4a30, hair: 0x3a2212, scale: 0.68 }, talkNinoPesca, { day: true });
-{ const rod = mesh(new THREE.CylinderGeometry(0.02, 0.03, 2.6, 4), col(0x8a6a3a), 54.4, 1.4, 14); rod.rotation.z = -1.1; }
+const ninoPesca = npc('ninopesca', 'Niño pescando', 33, -19.2, Math.PI, { shirt: 0xe0d4b8, pants: 0x5a4a30, hair: 0x3a2212, scale: 0.68 }, talkNinoPesca, { day: true });
+{ const rod = mesh(new THREE.CylinderGeometry(0.02, 0.03, 2.6, 4), col(0x8a6a3a), 33, 1.4, -20.2); rod.rotation.x = -1.1; }
 // Gente de los interiores
 const tabernero = npc('tabernero', 'Tabernero', 302, -3.2, 0, { shirt: 0xe8e0cc, apron: 0xd8d0b8, pants: 0x4a3b2a, hair: 0x2a1a10, beard: 0x2a1a10, skin: 0xd09a70 }, talkTabernero);
 const naipes1 = npc('naipes', 'Jugadores de naipes', 301.9, 1.2, Math.PI / 2, { shirt: 0xd8d0b8, vest: 0x5a2a2a, pants: 0x3a3028, hair: 0x1a1a1a, hat: 'cap', hatC: 0x2f3e5a }, talkNaipes);
@@ -1124,7 +1133,7 @@ function talkLavandera() {
 function talkPescador1() {
   if (!S.pages.has(1)) return say([['Pescador', 'Esta mañana el levante soplaba tan fuerte que una hoja de papel vino a caer aquí, entre las barcas. Ahí sigue, en la arena.'],
     ['Pescador', 'Yo no la toco: el papel con letras trae pleitos.']]);
-  say([['Pescador', 'La Caleta es lo mejor de Cádiz: de un lado el castillo, del otro el mar abierto. Y ni un alguacil.']]);
+  say([['Pescador', 'La Caleta es lo mejor de Cádiz: de un lado el castillo, del otro la bahía. Y ni un alguacil.']]);
 }
 function talkPescador2() {
   say([['Pescador viejo', 'Mi hijo se fue con la flota hace tres años. Ni una carta. Allá en las Indias a todos se les olvida escribir.'], ['Pescador viejo', '…O no saben.']]);
@@ -1478,7 +1487,7 @@ overlay.innerHTML = `<h1>BOHÓRQUEZ</h1><h2>El Inca del Tucumán</h2><p style="m
 /* ================= Zonas del mapa (se desbloquean al recorrerlas) ================= */
 const ZONES = [
   { id: 'callejon', name: 'Callejón de Pedro', rects: [[-31, 8, 12, 20], [12, 12, 29, 20]],
-    desc: 'Un hueco entre casas, al pie de la muralla. Aquí duerme Pedro sobre una esterilla, con el ruido del mar de fondo.' },
+    desc: 'Un hueco entre casas, al pie de la muralla. Aquí duerme Pedro sobre una esterilla, con el ruido del puerto de fondo.' },
   { id: 'colegio', name: 'Colegio de la Compañía', rects: [[-31, -12, -11, 0]],
     desc: 'El colegio de los jesuitas. El padre Jerónimo le enseñó aquí a Pedro sus primeras letras, antes de que se escapara.' },
   { id: 'taberna', name: 'Taberna del puerto', rects: [[12, -12, 29, -2]],
