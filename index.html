@@ -374,13 +374,13 @@ function segHits(ax, az, bx, bz, c) {
 const mapRects = []; // para el minimapa: {x0,z0,x1,z1,c}
 const WORLD = { x0: -71, x1: 55, z0: -40, z1: 20 }; // borde de la tierra: más allá está el mar
 // Tierra para el minimapa: el puerto, el barrio de Santa María (oeste), La Caleta (este) y el muelle de tablas
-const LAND = [[-200, -16, -71, 200, '#bfae86'], [55, -20, 200, 200, '#bfae86'], [-200, 22, 200, 200, '#b8a878'], [-31, -24, 29, 22, '#cdbb92'], [-71, -16, -31, 22, '#c7b48c'], [29, -20, 55, 22, '#e2cc8e'], [-31, -24, 29, -13, '#a8804e']];
+const LAND = [[-74, -16, -71, 20, '#b8a478'], [-86, -8, -74, 10, '#b8a478'], [-200, -5, -86, 7, '#d8c49a'], [-31, -24, 29, 22, '#cdbb92'], [-71, -16, -31, 22, '#c7b48c'], [29, -20, 55, 22, '#e2cc8e'], [-31, -24, 29, -13, '#a8804e']];
 
 // Agua
 const waterTex = T.water;
-// el mar solo está al norte: la bahía. Al oeste, al este y al sur sigue la tierra.
-waterTex.repeat.set(72, 36);
-const water = mesh(new THREE.PlaneGeometry(400, 200), lam({ map: waterTex }), 0, -0.7, -110);
+// Cádiz es una península: la bahía al norte, el océano al sur y en la punta (este); al oeste, el istmo la une a tierra firme
+waterTex.repeat.set(72, 72);
+const water = mesh(new THREE.PlaneGeometry(400, 400), lam({ map: waterTex }), 0, -0.7, 0);
 water.rotation.x = -Math.PI / 2;
 // Tierra (losa) y empedrado
 mesh(boxGeo(60, 1.2, 46, 2), [texMat(T.sand, 1, 1), texMat(T.sand, 1, 1), texMat(T.cobble), col(0x6b5a40), texMat(T.sand), texMat(T.sand)], -1, -0.6, -1);
@@ -483,13 +483,14 @@ building(-52, 10, -36, 19, 3.4);
 building(-71, -16, -62, -4, 3.6, { ochre: true });
 // La Caleta: el castillo de Santa Catalina (no se entra)
 building(46, -20, 55, -9, 4.6, { stone: true });
-// Más allá de los bordes: la ciudad sigue al oeste y al este, y al sur, extramuros, el campo
-for (const [x0, z0, x1, z1] of [[-200, -16, -71, 22], [55, -20, 200, 22], [-200, 22, 200, 200]]) {
-  const w = x1 - x0, d = z1 - z0;
-  mesh(boxGeo(w, 1.2, d, 2), texMat(T.sand, 1, 1, { color: z0 >= 22 ? 0xc8b890 : 0xe0d4b8 }), (x0 + x1) / 2, -0.61, (z0 + z1) / 2);
-}
-building(-80, -16, -71, -6, 4.2, { ochre: true }); building(-80, -6, -71, 4, 3.6, { tower: [-75, -1] }); building(-80, 4, -71, 19.5, 3.2);
-building(55, -20, 64, -9, 3.6, { stone: true }); building(55, -9, 64, 2, 3.4, { tower: [60, -4] }); building(55, 2, 64, 12, 4, { ochre: true }); building(55, 12, 64, 19.5, 3.2);
+// Al oeste, la Puerta de Tierra cierra la ciudad; detrás, el baluarte y el istmo de arena que lleva a la Isla de León
+mesh(boxGeo(3.5, 1.2, 36, 2), texMat(T.sand, 1, 1, { color: 0xd8c8a0 }), -72.75, -0.61, 2);
+mesh(boxGeo(12, 1.2, 18, 2), texMat(T.sand, 1, 1, { color: 0xd8c8a0 }), -80, -0.61, 1);
+mesh(boxGeo(114, 1.2, 12, 2), texMat(T.sand), -143, -0.62, 1);
+mesh(new THREE.BoxGeometry(124, 0.04, 2.4), col(0xb8a070), -138, 0.02, 2); // el camino
+building(-74, -16, -71, -0.5, 3.8, { stone: true }); building(-74, 4.5, -71, 19.5, 3.8, { stone: true });
+const puertaTierra = building(-75.5, -0.5, -71, 4.5, 5.6, { stone: true, door: ['e', 2] });
+occluder(puertaTierra, mesh(new THREE.BoxGeometry(0.15, 0.7, 2.2), col(0xc9a24a), -70.9, 4.4, 2)); // escudo sobre la puerta
 // Murallas de Cádiz, cerrando el sur
 { const stone = lam({ map: (() => { const t = T.sand.clone(); t.repeat.set(55, 1); t.needsUpdate = true; return t; })(), color: 0xcdbf9f });
   mesh(new THREE.BoxGeometry(126, 1.3, 1), stone, -8, 0.65, 19.5);
@@ -566,6 +567,16 @@ function boat(x, z, along) {
   mapRects.push({ x0: x - hw, z0: z - hd, x1: x + hw, z1: z + hd, c: '#5e3b20' });
 }
 boat(36, -14, true); boat(40.5, -10, true); boat(42, -17.2, false); boat(33, -1, false);
+// huertas y árboles en la punta, junto a la muralla
+mesh(new THREE.BoxGeometry(23, 0.04, 12), lam({ color: 0x8f9a58 }), 42.5, 0.02, 12.5); mapRects.push({ x0: 31, z0: 6.5, x1: 54, z1: 18.5, c: '#9aa866' });
+for (let i = 0; i < 6; i++) for (let k = 0; k < 2; k++) mesh(new THREE.BoxGeometry(9, 0.18, 0.35), col(0x6a5a30), 37 + k * 11, 0.1, 8 + i * 1.8); // surcos
+function tree(x, z, s = 1) {
+  const rec = { meshes: [], f: 1, hit: false }; buildings.push(rec); // se vuelve transparente si tapa a Pedro
+  occluder(rec, mesh(new THREE.CylinderGeometry(0.15 * s, 0.22 * s, 1.6 * s, 5), lam({ color: 0x5a3a20 }), x, 0.8 * s, z));
+  occluder(rec, mesh(new THREE.IcosahedronGeometry(1.1 * s, 0), lam({ color: 0x5a7a3a }), x, 2.1 * s, z));
+  addCol(x - 0.25, z - 0.25, x + 0.25, z + 0.25, false); mapRects.push({ x0: x - 0.9 * s, z0: z - 0.9 * s, x1: x + 0.9 * s, z1: z + 0.9 * s, c: '#5a7a3a' });
+}
+for (const [x, z, s] of [[33, 7.5, 1], [42.5, 7, 1.2], [53, 8, 1], [33.5, 17, 1.1], [42.5, 17.5, 0.9], [52, 16.5, 1.2]]) tree(x, z, s);
 for (const x of [42, 45]) { mesh(new THREE.BoxGeometry(0.1, 1.8, 0.1), col(0x5a3418), x, 0.9, -3); addCol(x - 0.1, -3.1, x + 0.1, -2.9, false); }
 { const net = mesh(new THREE.PlaneGeometry(2.9, 1.4), lam({ color: 0x6b7a5a, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }), 43.5, 1.1, -3); }
 mesh(new THREE.BoxGeometry(2.4, 0.15, 1.6), col(0x6b7a5a), 37.5, 0.08, -5.8);
@@ -802,6 +813,8 @@ const sacristan = npc('sacristan', 'Sacristán', -47.6, 0.8, 0.3, { robe: 0x2a2a
 const ciego = npc('ciego', 'Ciego de las coplas', -52.5, 5.5, 0.4, { shirt: 0x6a5a40, vest: 0x3a3028, pants: 0x3a3028, hair: 0xb0b0b0, beard: 0xb0b0b0, hat: 'wide', hatC: 0x3a3028 }, talkCiego, { day: true });
 mesh(new THREE.BoxGeometry(0.55, 0.08, 0.04), col(0x1a1010), 0, 0.03, 0.2, ciego.g.userData.parts.head); // venda
 const mendigo = npc('mendigo', 'Mendigo', -32.4, -3.5, Math.PI / 2, { shirt: 0x8a7a5a, pants: 0x5a4a3a, hair: 0x8a8a8a, beard: 0x8a8a8a, skin: 0xc48a5e }, talkMendigo, { day: true });
+const guardiaPuerta = npc('guardiaPuerta', 'Guardia de la Puerta de Tierra', -69.8, 2, Math.PI / 2, { shirt: 0xd8c070, vest: 0x2f3e5a, sleeve: 0xd8c070, pants: 0x3a3028, hair: 0x1a1a1a, beard: 0x1a1a1a, hat: 'wide', hatC: 0x2a2a2a }, talkGuardiaPuerta, { mapC: '#2f3e5a' });
+{ const pike = mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.2, 4), col(0x5a3418), 0, -0.2, 0.1, guardiaPuerta.g.userData.parts.armR); pike.position.y = 0.6; }
 const lavandera = npc('lavandera', 'Lavandera', -63.5, 1.2, 0, { skirt: 0x5a6a8a, shirt: 0xf3ecd8, apron: 0xe8e2d0, hair: 0x2a1a10, long: true, hat: 'scarf', hatC: 0xf3ecd8 }, talkLavandera, { day: true });
 mesh(new THREE.CylinderGeometry(0.5, 0.4, 0.35, 8), col(0x9a6a2a), -62.5, 0.18, 1.4);
 const pescador1 = npc('pescador', 'Pescador', 35, -5.2, -0.6, { shirt: 0xcfd6d8, pants: 0x3a4a5a, hair: 0x1a1a1a, hat: 'cap', hatC: 0x8a2a22, skin: 0xc48a5e }, talkPescador1, { day: true });
@@ -1133,10 +1146,15 @@ function talkLavandera() {
 function talkPescador1() {
   if (!S.pages.has(1)) return say([['Pescador', 'Esta mañana el levante soplaba tan fuerte que una hoja de papel vino a caer aquí, entre las barcas. Ahí sigue, en la arena.'],
     ['Pescador', 'Yo no la toco: el papel con letras trae pleitos.']]);
-  say([['Pescador', 'La Caleta es lo mejor de Cádiz: de un lado el castillo, del otro la bahía. Y ni un alguacil.']]);
+  say([['Pescador', 'La Caleta es lo mejor de Cádiz: de un lado el castillo, del otro el mar abierto. Y ni un alguacil.']]);
 }
 function talkPescador2() {
   say([['Pescador viejo', 'Mi hijo se fue con la flota hace tres años. Ni una carta. Allá en las Indias a todos se les olvida escribir.'], ['Pescador viejo', '…O no saben.']]);
+}
+function talkGuardiaPuerta() {
+  say([['Guardia de la Puerta de Tierra', 'Esta es la Puerta de Tierra, la única salida de Cádiz que no moja los pies. Del otro lado no hay más que arena: el istmo, hasta la Isla de León y el puente de Suazo.'],
+    ['Guardia de la Puerta de Tierra', 'Por ahí se va a Sevilla… si tienes pase y un buen par de piernas. Tú no tienes ni lo uno ni lo otro.'],
+    ['Pedro', '(Por tierra no salgo. Mi camino es por mar.)']]);
 }
 function talkSoldado() {
   say([['Soldado del castillo', 'Alto. Este es el castillo de Santa Catalina y no es lugar de paseo.'],
@@ -1487,7 +1505,7 @@ overlay.innerHTML = `<h1>BOHÓRQUEZ</h1><h2>El Inca del Tucumán</h2><p style="m
 /* ================= Zonas del mapa (se desbloquean al recorrerlas) ================= */
 const ZONES = [
   { id: 'callejon', name: 'Callejón de Pedro', rects: [[-31, 8, 12, 20], [12, 12, 29, 20]],
-    desc: 'Un hueco entre casas, al pie de la muralla. Aquí duerme Pedro sobre una esterilla, con el ruido del puerto de fondo.' },
+    desc: 'Un hueco entre casas, al pie de la muralla. Aquí duerme Pedro sobre una esterilla, con el ruido del mar de fondo.' },
   { id: 'colegio', name: 'Colegio de la Compañía', rects: [[-31, -12, -11, 0]],
     desc: 'El colegio de los jesuitas. El padre Jerónimo le enseñó aquí a Pedro sus primeras letras, antes de que se escapara.' },
   { id: 'taberna', name: 'Taberna del puerto', rects: [[12, -12, 29, -2]],
@@ -1501,9 +1519,9 @@ const ZONES = [
   { id: 'galeona', name: 'Espigón y galeona', rects: [[-2, -40, 10, -24]],
     desc: 'La galeona de la flota de Tierra Firme, rumbo a Portobelo. Sin licencia de la Casa de Contratación no sube nadie.' },
   { id: 'santamaria', name: 'Barrio de Santa María', rects: [[-71, -16, -31, 20]],
-    desc: 'El barrio de pescadores y lavanderas, junto a la iglesia de Santa Cruz. Hay una botica, un pozo y un ciego que canta coplas por una moneda.' },
+    desc: 'El barrio de pescadores y lavanderas, junto a la iglesia de Santa Cruz y la Puerta de Tierra, la única salida de Cádiz por tierra. Hay una botica, un pozo y un ciego que canta coplas por una moneda.' },
   { id: 'caleta', name: 'La Caleta', rects: [[29, -20, 55, 20]],
-    desc: 'La playa de los pescadores, con las barcas varadas en la arena. La vigila el castillo de Santa Catalina, levantado después del saqueo inglés de 1596.' },
+    desc: 'La punta de la ciudad: la playa de los pescadores, con las barcas varadas, y huertas con árboles junto a la muralla. La vigila el castillo de Santa Catalina, levantado después del saqueo inglés de 1596.' },
   { id: 'almacen', name: 'Almacén del puerto', inside: true, rects: [],
     desc: 'Fardos, toneles y botijas hasta el techo. Un laberinto donde se pierde cualquier cosa.' },
   { id: 'iglesia', name: 'Iglesia de Santa Cruz', inside: true, rects: [],
@@ -1672,16 +1690,16 @@ function renderPanel() {
     } else {
       list = ROUTE.map((r, i) => i < progress ? `<div class="sel">◆ <b>${r.name}</b>${r.year ? ' · ' + r.year : ''}<br><small>${r.desc}</small></div>` : `<div class="locked">◇ ??? <small>(capítulo ${i + 1})</small></div>`).join('');
     }
-    const cw = mapView === 'cadiz' ? (WORLD.x1 - WORLD.x0) * MAPSC : 480, chh = mapView === 'cadiz' ? (WORLD.z1 - WORLD.z0) * MAPSC : 420;
+    const cw = mapView === 'cadiz' ? (MAPV.x1 - MAPV.x0) * MAPSC : 480, chh = mapView === 'cadiz' ? (MAPV.z1 - MAPV.z0) * MAPSC : 420;
     panelEl.innerHTML = `<h3>Mapa ${views} ${close}</h3><div class="mapwrap"><canvas id="bigmap" class="${mapView}" width="${cw}" height="${chh}"></canvas><div class="zones">${list}</div></div>`;
     drawPanelMap();
   }
 }
-const MAPSC = 7;
+const MAPSC = 7, MAPV = { x0: -86, x1: 59, z0: -38, z1: 24 }; // lo que muestra el mapa grande: con el istmo y el mar alrededor
 function drawPanelMap() {
   const c = document.getElementById('bigmap'); if (!c) return; const ctx = c.getContext('2d');
   if (mapView === 'ruta') return drawRoute(ctx, c.width, c.height);
-  drawMap(ctx, c.width, c.height, (WORLD.x0 + WORLD.x1) / 2, (WORLD.z0 + WORLD.z1) / 2, MAPSC, { fog: true, labels: 22 });
+  drawMap(ctx, c.width, c.height, (MAPV.x0 + MAPV.x1) / 2, (MAPV.z0 + MAPV.z1) / 2, MAPSC, { fog: true, labels: 22 });
 }
 
 /* ================= HUD ================= */

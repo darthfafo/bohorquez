@@ -10,6 +10,7 @@ Aventura 3D de exploración al estilo Nintendo DS: dos pantallas, render interno
 
 - **Una sola pantalla:** el mundo en 3D, con cámara en tercera persona a 3/4 y diálogos en cuadro de pergamino. Arriba, pestañas **Controles · Mapa · Objetivos · Inventario**; en la esquina, un minimapa redondo, la barra de fama y el objetivo actual.
 - **Mapa general:** las zonas de Cádiz se desbloquean al recorrerlas, cada una con su descripción.
+- **Forma de Cádiz:** una península, como en las vistas de época: la bahía al norte, el océano al sur y en la punta (con huertas y el castillo de Santa Catalina), y al oeste la Puerta de Tierra y el istmo que va a la Isla de León.
 - **El puerto:** además de la plaza, el muelle y la galeona, están el barrio de Santa María (iglesia de Santa Cruz, botica, pozo, lavanderas) y la playa de La Caleta (barcas, pescadores, castillo de Santa Catalina). Se puede entrar a la taberna, el colegio, la casa de Doña Remedios, el almacén, la iglesia y la botica; de noche solo quedan abiertas la taberna y la casa de Remedios. La vista «El viaje» muestra la ruta hasta Tucumán y se va abriendo capítulo a capítulo.
 - **Placa de capítulo** al estilo de las campañas de Age of Empires II: un mapa de época de fondo, texto de contexto y las habilidades de Pedro.
 - **Objetivo permanente:** «Siempre: cuida tu fama», como el «Juana debe sobrevivir» del Age.
