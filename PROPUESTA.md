@@ -9,7 +9,8 @@ Para jugar, abrí `index.html` desde un servidor local (por ejemplo, `python3 -m
 Aventura 3D de exploración al estilo Nintendo DS: dos pantallas, render interno de 256×192 escalado en píxeles, low-poly, texturas pixeladas y niebla. Las referencias del guion son Pokémon, Undertale y Chubut 1865. No hay combate. El jugador habla, hace mandados, toma decisiones morales y administra su **reputación**.
 
 - **Una sola pantalla:** el mundo en 3D, con cámara en tercera persona a 3/4 y diálogos en cuadro de pergamino. Arriba, pestañas **Controles · Mapa · Objetivos · Inventario**; en la esquina, un minimapa redondo, la barra de fama y el objetivo actual.
-- **Mapa general:** las zonas de Cádiz se desbloquean al recorrerlas, cada una con su descripción. La vista «El viaje» muestra la ruta hasta Tucumán y se va abriendo capítulo a capítulo.
+- **Mapa general:** las zonas de Cádiz se desbloquean al recorrerlas, cada una con su descripción.
+- **El puerto:** además de la plaza, el muelle y la galeona, están el barrio de Santa María (iglesia de Santa Cruz, botica, pozo, lavanderas) y la playa de La Caleta (barcas, pescadores, castillo de Santa Catalina). Se puede entrar a la taberna, el colegio, la casa de Doña Remedios, el almacén, la iglesia y la botica; de noche solo quedan abiertas la taberna y la casa de Remedios. La vista «El viaje» muestra la ruta hasta Tucumán y se va abriendo capítulo a capítulo.
 - **Placa de capítulo** al estilo de las campañas de Age of Empires II: un mapa de época de fondo, texto de contexto y las habilidades de Pedro.
 - **Objetivo permanente:** «Siempre: cuida tu fama», como el «Juana debe sobrevivir» del Age.
 
@@ -20,7 +21,7 @@ Pedro Chamijo tiene 18 años y es huérfano, nacido en Arabal (Granada). Vive en
 | # | Objetivo | Misión del guion | Mecánica |
 |---|----------|------------------|----------|
 | 1 | **Conseguir algo para comer** | «Afanar para comer» | Elección: robarle pan a Catalina cuando se distrae chismeando (sigilo por tiempos; si te ve, −10 de reputación) **o** ganárselo llevándole agua a Doña Remedios (+15). |
-| 2 | **Aprender a leer** | «Educación jesuita» / «Aprender a leer sobre crónicas de América» | El padre Jerónimo perdió 3 hojas de una crónica de Indias que el viento esparció por el barrio. Hay que encontrarlas, y al aprender a leer se leen: el oro de las islas, el Cuzco del «hijo del Sol», el cerro de plata de Potosí. Aquí nace la idea de «hacer la América». |
+| 2 | **Aprender a leer** | «Educación jesuita» / «Aprender a leer sobre crónicas de América» | El padre Jerónimo perdió 3 hojas de una crónica de Indias que el viento esparció por la ciudad: una en el laberinto de fardos del almacén, otra entre las barcas de La Caleta y otra junto a un altar de la iglesia. No se marcan en el mapa: hay que preguntarle a la gente. Hay que encontrarlas, y al aprender a leer se leen: el oro de las islas, el Cuzco del «hijo del Sol», el cerro de plata de Potosí. Aquí nace la idea de «hacer la América». |
 | 3 | **Ayudar en el muelle** | «Ganarse el favor de los trabajadores del puerto» | Puzzle de empujar 3 cajas hasta las marcas de tiza (estilo sokoban, se puede reiniciar). |
 | 4 | **Ganarse la confianza del puerto** | Sistema de reputación | El capataz solo te confía el manifiesto con reputación ≥ 40. |
 | 5 | **Leer el manifiesto** | Saber leer abre puertas | Solo si Pedro sabe leer descubre la barrica nº 7 vacía y que la galeona zarpa esa noche. |
@@ -43,6 +44,8 @@ Resume las decisiones del jugador: cómo consiguió el pan, qué hizo con la bol
 - Flota de Tierra Firme → Portobelo → istmo de Panamá → Lima: es el arco siguiente del guion.
 - El Paitití aparece en boca de un marinero, como semilla de la estafa de 1630 al virrey Chinchón.
 - Banderas y velas con la cruz de Borgoña.
+
+**Encargos secundarios:** el agua de Doña Remedios, la bolsa del ancla, el aceite del boticario (paga en maravedís honrados, que sirven para comprar pan, dar limosna o sobornar) y la limosna al mendigo.
 
 ### Pendiente / próximos pasos
 - **Arte:** reemplazar los modelos de cubos por el diseño definitivo de Pedro y del resto. Hace falta la imagen o referencia del personaje: la carpeta de Drive no estaba accesible.

@@ -135,7 +135,7 @@
   #panel .views b.on { background: #5a3d22; color: #efe3c4; }
   .mapwrap { flex: 1; min-height: 0; display: flex; gap: calc(var(--s) * 5px); }
   body.tallscr .mapwrap { flex-direction: column; }
-  .mapwrap canvas { height: 100%; width: auto; max-width: 62%; image-rendering: pixelated; border: calc(var(--s) * 1px) solid #5a3d22; align-self: center; }
+  .mapwrap canvas { width: 70%; height: auto; max-height: 100%; object-fit: contain; image-rendering: pixelated; border: calc(var(--s) * 1px) solid #5a3d22; align-self: center; }
   body.tallscr .mapwrap canvas { height: auto; width: 100%; max-width: none; max-height: 58%; object-fit: contain; }
   .mapwrap canvas.ruta { background: #e9dcb8 url(img/mapa-vinland.jpg) center / cover; }
   .zones { flex: 1; min-width: 0; overflow-y: auto; touch-action: pan-y; }
@@ -325,6 +325,10 @@ const T = {
   awningB: tex(16, 16, (g) => { for (let x = 0; x < 16; x += 4) { g.fillStyle = (x / 4) % 2 ? '#f3ead2' : '#2f6a9e'; g.fillRect(x, 0, 4, 16); } }),
   door: tex(16, 32, (g) => { g.fillStyle = '#5a3418'; g.fillRect(0, 0, 16, 32); g.fillStyle = '#3c2210';
     g.fillRect(7, 0, 2, 32); for (let y = 6; y < 32; y += 8) g.fillRect(0, y, 16, 1); g.fillStyle = '#c9a25a'; g.fillRect(5, 17, 1, 2); g.fillRect(10, 17, 1, 2); }),
+  tiles: tex(16, 16, (g) => { g.fillStyle = '#6e3a24'; g.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.fillStyle = shade('#b8643e', 0.85 + rnd() * 0.25); g.fillRect(x * 8 + 1, y * 8 + 1, 7, 7); } }),
+  stone: tex(16, 16, (g) => { g.fillStyle = '#8a7c62'; g.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 2; x++) { g.fillStyle = shade('#bfb08e', 0.85 + rnd() * 0.25); g.fillRect((x * 8 + (y % 2) * 4) % 16, y * 4, 7, 3); } }),
   page: tex(16, 16, (g) => { g.fillStyle = '#f6ecd0'; g.fillRect(1, 0, 14, 16); g.fillStyle = '#6a5a48';
     for (let y = 3; y < 14; y += 2) g.fillRect(3, y, 6 + (rnd() * 5 | 0), 1); }),
 };
@@ -368,7 +372,9 @@ function segHits(ax, az, bx, bz, c) {
 
 /* ================= Mundo: Cádiz, 1620 ================= */
 const mapRects = []; // para el minimapa: {x0,z0,x1,z1,c}
-const WORLD = { x0: -31, x1: 29, z0: -40, z1: 20 }; // borde de la losa de tierra: más allá está el mar
+const WORLD = { x0: -71, x1: 55, z0: -40, z1: 20 }; // borde de la tierra: más allá está el mar
+// Tierra para el minimapa: el puerto, el barrio de Santa María (oeste), La Caleta (este) y el muelle de tablas
+const LAND = [[-31, -24, 29, 22, '#cdbb92'], [-71, -16, -31, 22, '#c7b48c'], [29, -20, 55, 22, '#e2cc8e'], [-31, -24, 29, -13, '#a8804e']];
 
 // Agua
 const waterTex = T.water;
@@ -385,10 +391,16 @@ mesh(boxGeo(4, 1.2, 13, 2), [col(0x5e3c1e), col(0x5e3c1e), texMat(T.plank), col(
 for (let z = -36; z <= -25; z += 2.5) for (const x of [-1.8, 1.8]) mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.6, 5), col(0x4a2e16), x, -0.6, z);
 mapRects.push({ x0: -2, z0: -37, x1: 2, z1: -24, c: '#a0703c' });
 
-// Límites del mapa y agua
-addCol(-40, -80, -2, -24, false); addCol(2, -80, 40, -31.55, false); addCol(2, -30.45, 40, -24, false); addCol(4.5, -32, 40, -30, false);
-addCol(-2, -80, 2, -37, false);
-addCol(-40, -80, WORLD.x0 + 0.3, 40, false); addCol(WORLD.x1 - 0.3, -80, 40, 40, false); addCol(-40, 19, 40, 40, false);
+// Barrio de Santa María (oeste): empedrado, con su malecón sobre el agua
+mesh(boxGeo(40, 1.2, 38, 2), [texMat(T.sand), texMat(T.sand), texMat(T.cobble), col(0x6b5a40), texMat(T.sand), texMat(T.sand)], -51, -0.6, 3);
+mesh(boxGeo(40, 1.4, 0.6, 1), col(0x9b8b6e), -51, -0.45, -16.1);
+// La Caleta (este): playa de arena
+mesh(boxGeo(26, 1.2, 42, 2), texMat(T.sand), 42, -0.62, 1);
+
+// Límites del mapa y agua (acotados a ±200: los interiores están lejos, en x ≥ 300)
+addCol(-200, 19, 200, 60, false); addCol(-200, -200, WORLD.x0 + 0.3, 60, false); addCol(WORLD.x1 - 0.3, -200, 200, 60, false);
+addCol(-200, -200, -31, -15.7, false); addCol(-31, -200, -2, -24, false); addCol(-2, -200, 2, -37, false);
+addCol(2, -200, 29, -31.55, false); addCol(2, -30.45, 29, -24, false); addCol(4.5, -32, 29, -30, false); addCol(29, -200, 200, -19.7, false);
 
 // Edificios
 // Edificios que se vuelven transparentes cuando tapan a Pedro
@@ -397,13 +409,14 @@ function occluder(rec, m) { m.userData.bld = rec; rec.meshes.push(m); occMeshes.
 function building(x0, z0, x1, z1, h, o = {}) {
   const rec = { meshes: [], f: 1, hit: false }; buildings.push(rec);
   const add = (m) => occluder(rec, m);
-  const w = x1 - x0, d = z1 - z0, wallM = texMat(o.ochre ? T.ochreWin : T.window, 1, 1), plain = texMat(o.ochre ? T.ochre : T.wall);
+  const w = x1 - x0, d = z1 - z0, wallM = texMat(o.stone ? T.stone : o.ochre ? T.ochreWin : T.window, 1, 1), plain = texMat(o.stone ? T.stone : o.ochre ? T.ochre : T.wall);
   const g = boxGeo(w, h, d, 2);
-  add(mesh(g, [wallM, wallM, texMat(T.roof), plain, wallM, wallM], (x0 + x1) / 2, h / 2, (z0 + z1) / 2));
-  // pretil de la azotea
-  const cap = o.ochre ? 0xd9b46f : 0xe9e1cf;
+  add(mesh(g, [wallM, wallM, texMat(o.stone ? T.stone : T.roof), plain, wallM, wallM], (x0 + x1) / 2, h / 2, (z0 + z1) / 2));
+  // pretil de la azotea (en el castillo, almenas)
+  const cap = o.stone ? 0xa89a7a : o.ochre ? 0xd9b46f : 0xe9e1cf;
   add(mesh(new THREE.BoxGeometry(w + 0.2, 0.25, d + 0.2), lam({ color: cap }), (x0 + x1) / 2, h + 0.12, (z0 + z1) / 2));
-  add(mesh(new THREE.BoxGeometry(w + 0.04, 0.5, d + 0.04), lam({ color: o.ochre ? 0xb48a48 : 0xcfc6b2 }), (x0 + x1) / 2, 0.25, (z0 + z1) / 2));
+  if (o.stone) for (let x = x0 + 0.4; x < x1; x += 1.4) for (const z of [z0, z1]) add(mesh(new THREE.BoxGeometry(0.7, 0.6, 0.4), lam({ color: cap }), x, h + 0.5, z));
+  add(mesh(new THREE.BoxGeometry(w + 0.04, 0.5, d + 0.04), lam({ color: o.stone ? 0x7a6c52 : o.ochre ? 0xb48a48 : 0xcfc6b2 }), (x0 + x1) / 2, 0.25, (z0 + z1) / 2));
   if (o.tower) { // torre mirador gaditana
     const [tx, tz] = o.tower; add(mesh(boxGeo(1.6, 2.2, 1.6, 1), texMat(T.window), tx, h + 1.1, tz));
     add(mesh(new THREE.BoxGeometry(1.8, 0.2, 1.8), lam({ color: cap }), tx, h + 2.3, tz));
@@ -411,8 +424,9 @@ function building(x0, z0, x1, z1, h, o = {}) {
   if (o.door) { const [side, at] = o.door; const dm = lam({ map: T.door });
     const dg = new THREE.BoxGeometry(side === 'e' || side === 'w' ? 0.12 : 1.3, 2.1, side === 'e' || side === 'w' ? 1.3 : 0.12);
     const dx = side === 'e' ? x1 + 0.03 : side === 'w' ? x0 - 0.03 : at, dz = side === 's' ? z1 + 0.03 : side === 'n' ? z0 - 0.03 : at;
-    add(mesh(dg, dm, dx, 1.05, dz)); }
-  addCol(x0, z0, x1, z1, true); mapRects.push({ x0, z0, x1, z1, c: o.ochre ? '#d9b46f' : '#f4efe2' });
+    add(mesh(dg, dm, dx, 1.05, dz));
+    rec.door = { x: dx, z: dz, nx: side === 'e' ? 1 : side === 'w' ? -1 : 0, nz: side === 's' ? 1 : side === 'n' ? -1 : 0 }; }
+  addCol(x0, z0, x1, z1, true); mapRects.push({ x0, z0, x1, z1, c: o.stone ? '#9a8c70' : o.ochre ? '#d9b46f' : '#f4efe2' });
   return rec;
 }
 const occRay = new THREE.Raycaster(), occDir = new THREE.Vector3(), occTarget = new THREE.Vector3();
@@ -439,25 +453,39 @@ const colegio = building(-27, -12, -14, 0, 5, { ochre: true, door: ['e', -6] });
 occluder(colegio, mesh(boxGeo(2.4, 4, 2.4, 1), texMat(T.ochreWin), -24, 7, -9)); occluder(colegio, mesh(new THREE.ConeGeometry(1.9, 1.6, 4), lam({ color: 0xb5523b }), -24, 9.8, -9)).rotation.y = Math.PI / 4;
 occluder(colegio, mesh(new THREE.BoxGeometry(0.15, 1.2, 0.15), lam({ color: 0x2b2b2b }), -24, 11.1, -9)); occluder(colegio, mesh(new THREE.BoxGeometry(0.7, 0.15, 0.15), lam({ color: 0x2b2b2b }), -24, 11.3, -9));
 // Taberna
-building(15, -12, 26, -2, 3.6, { door: ['w', -7], tower: [22, -9] });
+const tabernaB = building(15, -12, 26, -2, 3.6, { door: ['w', -7], tower: [22, -9] });
 mesh(new THREE.BoxGeometry(0.1, 0.8, 1.6), col(0x6e4622), 14.85, 2.9, -7); // cartel
 // Casa de Doña Remedios
-building(14, 4, 22, 12, 3.4, { door: ['w', 7.5] });
+const remediosB = building(14, 4, 22, 12, 3.4, { door: ['w', 7.5] });
 // Almacenes del puerto
-building(-27, -23, -15, -15, 4, { ochre: true, door: ['e', -19] });
+const almacenB = building(-27, -23, -15, -15, 4, { ochre: true, door: ['e', -19] });
 building(18, -23, 26, -15, 4, { ochre: true, door: ['w', -19] });
 // Manzanas del sur (callejón de Pedro)
 building(-27, 8, -4, 19, 3.8, { tower: [-12, 12] });
 building(4, 10, 13, 19, 3.6, { tower: [9, 15] });
 building(13, 12, 26, 19, 3.2);
 building(22, 4, 26, 12, 4.2);
-building(-27, 0, -22, 8, 3); // casita oeste
-// Muro del fondo del callejón
+building(-27, 2.5, -23, 8, 3); // casita oeste (deja un pasaje hacia Santa María)
+// Barrio de Santa María
+const boticaB = building(-40, -14, -33, -8, 3.4, { door: ['s', -36.5] });
+mesh(new THREE.BoxGeometry(1.4, 0.7, 0.1), col(0x2f6a4e), -36.5, 2.9, -7.92); // cartel verde de la botica
+const iglesiaB = building(-56, -14, -44, -1, 6, { ochre: true, door: ['s', -50] });
+{ const add = (m) => occluder(iglesiaB, m); // campanario
+  add(mesh(boxGeo(3, 4.5, 3, 1), texMat(T.ochreWin), -46.5, 8.25, -11.5));
+  add(mesh(new THREE.BoxGeometry(3.3, 0.3, 3.3), lam({ color: 0xd9b46f }), -46.5, 10.6, -11.5));
+  add(mesh(new THREE.ConeGeometry(2.2, 2.2, 4), lam({ color: 0xb5523b }), -46.5, 11.85, -11.5)).rotation.y = Math.PI / 4;
+  add(mesh(new THREE.BoxGeometry(0.15, 1.2, 0.15), lam({ color: 0x2b2b2b }), -46.5, 13.4, -11.5));
+  add(mesh(new THREE.BoxGeometry(0.7, 0.15, 0.15), lam({ color: 0x2b2b2b }), -46.5, 13.6, -11.5)); }
+building(-71, 9, -56, 19, 3.8, { tower: [-64, 14] });
+building(-52, 10, -36, 19, 3.4);
+building(-71, -16, -62, -4, 3.6, { ochre: true });
+// La Caleta: el castillo de Santa Catalina (no se entra)
+building(46, -20, 55, -9, 4.6, { stone: true });
 // Murallas de Cádiz sobre el mar, cerrando el sur
-{ const stone = lam({ map: (() => { const t = T.sand.clone(); t.repeat.set(26, 1); t.needsUpdate = true; return t; })(), color: 0xcdbf9f });
-  mesh(new THREE.BoxGeometry(60, 1.3, 1), stone, -1, 0.65, 19.5);
-  for (let x = -30.5; x <= 28.5; x += 1.5) mesh(new THREE.BoxGeometry(0.8, 0.5, 1), lam({ color: 0xcdbf9f }), x, 1.55, 19.5);
-  mapRects.push({ x0: -31, z0: 19, x1: 29, z1: 20, c: '#a89878' }); }
+{ const stone = lam({ map: (() => { const t = T.sand.clone(); t.repeat.set(55, 1); t.needsUpdate = true; return t; })(), color: 0xcdbf9f });
+  mesh(new THREE.BoxGeometry(126, 1.3, 1), stone, -8, 0.65, 19.5);
+  for (let x = -70.5; x <= 54.5; x += 1.5) mesh(new THREE.BoxGeometry(0.8, 0.5, 1), lam({ color: 0xcdbf9f }), x, 1.55, 19.5);
+  mapRects.push({ x0: -71, z0: 19, x1: 55, z1: 20, c: '#a89878' }); }
 
 // Fuente de la plaza
 mesh(new THREE.CylinderGeometry(1.4, 1.5, 0.6, 8), col(0xd8cdb4), 0, 0.3, -4);
@@ -504,7 +532,34 @@ function lamp(x, z) {
   const L = new THREE.PointLight(0xffb060, 0, 11, 1.2); L.position.set(x, 2.6, z); scene.add(L);
   lamps.push({ glass, L }); addCol(x - 0.15, z - 0.15, x + 0.15, z + 0.15, false);
 }
-lamp(-9, -13.5); lamp(9, -13.5); lamp(-2.6, -24.6); lamp(-11, 1.5); lamp(11, 1.5);
+lamp(-9, -13.5); lamp(9, -13.5); lamp(-2.6, -24.6); lamp(-11, 1.5); lamp(11, 1.5); lamp(-41, 6.5);
+
+// Santa María: pozo de la plazuela y tendederos de las lavanderas
+mesh(new THREE.CylinderGeometry(0.9, 0.95, 0.8, 8), col(0xd8cdb4), -44, 0.4, 4);
+mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.05, 8), lam({ color: 0x2a3a4a }), -44, 0.78, 4);
+for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.12, 1.9, 0.12), col(0x5a3418), -44 + 0.8 * s, 1.15, 4);
+mesh(new THREE.BoxGeometry(1.8, 0.12, 0.12), col(0x5a3418), -44, 2.05, 4);
+addCol(-44.95, 3.05, -43.05, 4.95, false); mapRects.push({ x0: -44.9, z0: 3.1, x1: -43.1, z1: 4.9, c: '#2a3a4a' });
+for (const z of [-0.5, 2.5]) {
+  for (const x of [-68, -60]) { mesh(new THREE.BoxGeometry(0.1, 2.2, 0.1), col(0x5a3418), x, 1.1, z); addCol(x - 0.1, z - 0.1, x + 0.1, z + 0.1, false); }
+  mesh(new THREE.BoxGeometry(8, 0.02, 0.02), col(0xddd8c8), -64, 2.1, z);
+  for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(0.9 + rnd() * 0.4, 0.8 + rnd() * 0.3, 0.03), col([0xf3ecd8, 0xd8c9a8, 0x8aa0b8, 0xe8e2d0, 0xb88a6a][i]), -67.2 + i * 1.6, 1.62, z);
+}
+// La Caleta: barcas varadas, redes tendidas y una caña
+function boat(x, z, along) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); if (!along) g.rotation.y = Math.PI / 2; scene.add(g);
+  mesh(boxGeo(1.5, 0.6, 3.6, 1), texMat(T.hull), 0, 0.35, 0, g);
+  const prow = mesh(boxGeo(1.06, 0.6, 1.06, 1), texMat(T.hull), 0, 0.35, -1.8, g); prow.rotation.y = Math.PI / 4;
+  mesh(new THREE.BoxGeometry(1.3, 0.05, 3.3), texMat(T.plank, 1, 2), 0, 0.6, 0.1, g);
+  mesh(new THREE.BoxGeometry(1.52, 0.12, 3.62), col(0x2f6a9e), 0, 0.55, 0, g);
+  mesh(new THREE.BoxGeometry(1.3, 0.08, 0.3), col(0x6e4622), 0, 0.68, 0.4, g);
+  const [hw, hd] = along ? [0.8, 2.6] : [2.6, 0.8]; addCol(x - hw, z - hd, x + hw, z + hd, true);
+  mapRects.push({ x0: x - hw, z0: z - hd, x1: x + hw, z1: z + hd, c: '#5e3b20' });
+}
+boat(36, -14, true); boat(40.5, -10, true); boat(51, 3, false); boat(33, -1, false);
+for (const x of [42, 45]) { mesh(new THREE.BoxGeometry(0.1, 1.8, 0.1), col(0x5a3418), x, 0.9, -3); addCol(x - 0.1, -3.1, x + 0.1, -2.9, false); }
+{ const net = mesh(new THREE.PlaneGeometry(2.9, 1.4), lam({ color: 0x6b7a5a, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }), 43.5, 1.1, -3); }
+mesh(new THREE.BoxGeometry(2.4, 0.15, 1.6), col(0x6b7a5a), 37.5, 0.08, -5.8);
 
 /* ================= Galeona ================= */
 // Vela cuadra hinchada por el viento: el centro se adelanta hacia la proa, los bordes quedan sujetos a la verga
@@ -541,6 +596,88 @@ const ship = new THREE.Group(); ship.position.set(7.2, 0, -31); scene.add(ship);
 const plank = mesh(boxGeo(2.8, 0.12, 1.2, 1), texMat(T.plank), 3.2, 0.55, -31); plank.rotation.z = 0.32;
 addCol(4.6, -36, 9.7, -24.5, true);
 mapRects.push({ x0: 4.6, z0: -37, x1: 9.7, z1: -25, c: '#5e3b20' });
+
+/* ================= Interiores ================= */
+// Cada interior está lejos del puerto (x ≥ 300): piso, paredes y un murete bajo al frente para que la cámara vea adentro.
+// Se entra caminando contra la puerta del edificio y se sale por el hueco del murete.
+const rooms = [];
+function furn(x, z, w, d, h, mat, c = '#5a3a20', y = 0) {
+  const m = mesh(boxGeo(w, h, d, 1), mat, x, y + h / 2, z);
+  addCol(x - w / 2, z - d / 2, x + w / 2, z + d / 2, false); mapRects.push({ x0: x - w / 2, z0: z - d / 2, x1: x + w / 2, z1: z + d / 2, c }); return m;
+}
+function room(id, name, cx, w, d, b, o = {}) {
+  const x0 = cx - w / 2, x1 = cx + w / 2, z0 = -d / 2, z1 = d / 2, WH = 3.4;
+  const dark = col(0x2a1d14), floorM = texMat(o.floor || T.tiles), wallM = texMat(o.wall || T.wall);
+  mesh(boxGeo(w + 0.6, 0.4, d + 0.6, 1.5), [dark, dark, floorM, dark, dark, dark], cx, -0.2, 0);
+  mesh(boxGeo(w + 0.6, WH, 0.3, 2), wallM, cx, WH / 2, z0 - 0.15);
+  for (const s of [-1, 1]) mesh(boxGeo(0.3, WH, d + 0.6, 2), wallM, cx + s * (w / 2 + 0.15), WH / 2, 0);
+  mesh(new THREE.BoxGeometry(w, 0.5, 0.05), col(o.zocalo || 0x2f6a9e), cx, 0.25, z0 + 0.02); // zócalo
+  // murete del frente, con el hueco de la puerta y sus jambas
+  const segW = (w + 0.6) / 2 - 1.1;
+  for (const s of [-1, 1]) mesh(boxGeo(segW, 0.6, 0.3, 1), wallM, cx + s * (1.1 + segW / 2), 0.3, z1 + 0.15);
+  for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.25, 2.4, 0.35), col(0x5a3418), cx + s * 1.15, 1.2, z1 + 0.15);
+  mesh(new THREE.BoxGeometry(1.8, 0.03, 0.9), col(0x9a3a2a), cx, 0.015, z1 - 0.5); // esterilla de la entrada
+  mesh(boxGeo(w + 4, 0.4, 5, 2), [dark, dark, texMat(T.cobble), dark, dark, dark], cx, -0.22, z1 + 2.8); // la calle, del otro lado de la puerta
+  addCol(x0 - 1, z0 - 1, x1 + 1, z0, false); addCol(x0 - 1, z0 - 1, x0, z1 + 0.3, false); addCol(x1, z0 - 1, x1 + 1, z1 + 0.3, false);
+  addCol(x0 - 1, z1, cx - 1.05, z1 + 0.3, false); addCol(cx + 1.05, z1, x1 + 1, z1 + 0.3, false);
+  mapRects.push({ x0: x0 - 0.3, z0: z0 - 0.3, x1: x1 + 0.3, z1: z1 + 0.3, c: '#3a2a1e' }, { x0, z0, x1, z1, c: o.mapC || '#9a6a4a' });
+  const r = { id, name, cx, x0, x1, z0, z1, door: b.door, zone: o.zone || id, lock: o.lock || (() => false), spawn: [cx, z1 - 1.3] };
+  rooms.push(r); return r;
+}
+const atNight = () => S.night;
+function table(x, z, w = 1.6, d = 1) {
+  furn(x, z, w, d, 0.8, texMat(T.plank), '#6e4622');
+  for (const [dx, dz] of [[-w / 2 - 0.35, 0], [w / 2 + 0.35, 0]]) mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.45, 6), col(0x5a3418), x + dx, 0.22, z + dz);
+}
+function shelfJars(x, z, w, y0, rows = 3) {
+  for (let r = 0; r < rows; r++) { mesh(new THREE.BoxGeometry(w, 0.06, 0.4), col(0x4a2e16), x, y0 + r * 0.7, z);
+    for (let i = 0; i < w / 0.35 - 1; i++) mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.28 + rnd() * 0.15, 6), col([0x3a6a8a, 0xc9a24a, 0x8a3a2a, 0x6a8a5a, 0xe8e0cc][(r + i) % 5]), x - w / 2 + 0.3 + i * 0.35, y0 + r * 0.7 + 0.18, z); }
+}
+// Taberna del puerto
+const tabernaR = room('taberna', 'Taberna del puerto', 300, 12, 8, tabernaB, { floor: T.plank, mapC: '#8a6040' });
+furn(302, -2.6, 5, 0.8, 1.05, texMat(T.plank), '#6e4622'); // barra
+for (const [x, z] of [[305.3, -3.3], [305.3, -2.2], [298.8, -3.4]]) barrel(x, z, false);
+shelfJars(302, -3.85, 4.4, 1.6, 2);
+table(297, 0.5); table(303, 1.2); table(296.6, -2.8, 1.2, 0.9);
+for (const [x, z] of [[296.6, 0.4], [303.2, 1.1], [296.4, -2.7]]) { mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.3, 6), col(0x8a5a2a), x, 0.95, z); }
+mesh(new THREE.BoxGeometry(0.5, 0.02, 0.35), col(0xf3ecd8), 303, 0.82, 1.2); // naipes
+// Colegio de la Compañía
+const colegioR = room('colegio', 'Colegio de la Compañía', 360, 10, 8, colegio, { wall: T.ochre, zocalo: 0x8a3b2a, lock: atNight });
+for (const x of [357, 363]) { furn(x, -3.6, 3, 0.6, 2.6, col(0x5a3418), '#4a2e16');
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) mesh(new THREE.BoxGeometry(0.22, 0.5 + rnd() * 0.15, 0.4), col([0x8a2a22, 0x2f3e5a, 0x6a5a40, 0x3a5a3a][(i + r) % 4]), x - 1.2 + i * 0.34, 0.55 + r * 0.8, -3.28); }
+furn(358, -1.4, 2, 0.9, 0.85, texMat(T.plank), '#6e4622'); // pupitre del padre
+mesh(new THREE.BoxGeometry(0.6, 0.12, 0.45), col(0x6a2a1a), 358.2, 0.92, -1.4); mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 5), col(0xf3ecd8), 357.4, 1.0, -1.5);
+for (const z of [0.5, 2]) furn(361.6, z, 2.4, 0.6, 0.5, texMat(T.plank), '#6e4622');
+mesh(new THREE.BoxGeometry(2, 1.2, 0.05), col(0x2a2a26), 360, 1.9, -3.95); // tabla para las letras
+for (const [x, y] of [[359.4, 2.2], [359.8, 1.8], [360.4, 2.1]]) mesh(new THREE.BoxGeometry(0.2, 0.2, 0.02), col(0xeeeeee), x, y, -3.92);
+// Casa de Doña Remedios
+const remediosR = room('remedios', 'Casa de Doña Remedios', 420, 7, 6, remediosB, { zone: 'este', mapC: '#8a5a3a' });
+furn(417.6, -1.8, 1.4, 2.2, 0.5, col(0xe8e0cc), '#e8e0cc'); mesh(new THREE.BoxGeometry(1.1, 0.15, 0.5), col(0xffffff), 417.6, 0.58, -2.6);
+table(421.5, -1.6, 1.2, 0.8);
+furn(422.9, -2.65, 1, 0.6, 1.2, col(0x8a7c62), '#8a7c62'); mesh(new THREE.BoxGeometry(0.6, 0.35, 0.1), lam({ color: 0xff8a30, emissive: 0xc04a10 }), 422.9, 0.4, -2.33);
+mesh(new THREE.BoxGeometry(0.5, 0.7, 0.05), col(0x2f4a8a), 419.6, 2.1, -2.95); mesh(new THREE.BoxGeometry(0.6, 0.08, 0.06), col(0xc9a24a), 419.6, 2.5, -2.94);
+// Almacén del puerto: un laberinto de fardos
+const almacenR = room('almacen', 'Almacén del puerto', 480, 12, 10, almacenB, { floor: T.plank, wall: T.ochre, zocalo: 0x6a4a2a, lock: atNight, mapC: '#a88050' });
+function fardo(x, z, w, d, h = 1.5) { furn(x, z, w, d, h, texMat(T.crate), '#b07a42'); }
+fardo(481, 1.5, 10, 1); fardo(479, -1.5, 10, 1);
+barrel(480, -2.55, false); barrel(480, -3.45, false); barrel(476.8, -4.4, false);
+for (let i = 0; i < 6; i++) mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.6, 6), col(0xa8603a), 474.6 + (i % 3) * 0.5, 0.3, 3.3 + (i / 3 | 0) * 0.55);
+addCol(474, 3, 475.9, 4.1, false);
+// Iglesia de Santa Cruz
+const iglesiaR = room('iglesia', 'Iglesia de Santa Cruz', 540, 10, 14, iglesiaB, { zocalo: 0xc9a24a, lock: atNight, mapC: '#b8946a' });
+for (const z of [-2, 0, 2, 4]) for (const x of [537.3, 542.7]) furn(x, z, 3.4, 0.6, 0.55, texMat(T.plank), '#6e4622');
+furn(540, -5.6, 3, 1, 1.1, col(0xe8e0cc), '#e8e0cc'); // altar mayor
+mesh(new THREE.BoxGeometry(5, 3.2, 0.2), lam({ color: 0xc9a24a, emissive: 0x3a2a08 }), 540, 2.6, -6.85); // retablo dorado
+mesh(new THREE.BoxGeometry(1.2, 1.6, 0.1), col(0x8a2a22), 540, 2.6, -6.72);
+for (const dx of [-1.2, 1.2]) mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.4, 5), lam({ color: 0xf3ecd8, emissive: 0x806a30 }), 540 + dx, 1.3, -5.6);
+furn(544.2, -4.5, 1, 1.4, 1, col(0xe8e0cc), '#e8e0cc'); mesh(new THREE.BoxGeometry(0.6, 1, 0.1), col(0x2f4a8a), 544.6, 1.6, -4.5); // altar de la Virgen
+furn(535.8, -5.5, 1.2, 1.4, 2.2, col(0x4a2e16), '#4a2e16'); // confesionario
+// Botica de Maese Lucas
+const boticaR = room('botica', 'Botica de Maese Lucas', 600, 7, 6, boticaB, { zocalo: 0x2f6a4e, lock: atNight, mapC: '#7a8a6a' });
+furn(600, -2.65, 6, 0.6, 2.6, col(0x5a3418), '#4a2e16'); shelfJars(600, -2.3, 5.6, 0.7, 3);
+furn(600, -0.8, 3.6, 0.7, 1, texMat(T.plank), '#6e4622'); // mostrador
+mesh(new THREE.CylinderGeometry(0.18, 0.25, 0.5, 8), col(0xb87333), 599, 1.25, -0.8); mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.6, 4), col(0xb87333), 599.3, 1.6, -0.8).rotation.z = 0.9;
+for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(0.15, 0.5, 0.15), col(0x6a8a3a), 597.5 + i * 1.2, 2.9, 0.5);
 
 /* ================= Personajes ================= */
 function person(o) {
@@ -599,6 +736,7 @@ function sprite(t, parent, y = 2.3, s = 0.55) { const sp = new THREE.Sprite(new 
 const S = {
   mode: 'title', rep: 20, ate: false, breadHow: null, jug: 0, remedios: false, pagesQuest: false, pages: new Set(), canRead: false,
   crateQuest: false, cratesDone: false, manifest: false, manifestRead: false, purse: 'none', night: false, caught: 0, endHow: null,
+  inside: null, oilQuest: false, oil: 0, coins: false, gaveAlms: false,
 };
 function addRep(n, why) {
   S.rep = clamp(S.rep + n, 0, 100); repFlash = { n, why, t: 2.5 }; (n > 0 ? sfx.good : sfx.bad)();
@@ -617,36 +755,66 @@ const npcs = [];
 function npc(id, name, x, z, rot, look, talk, opts = {}) {
   const g = person(look); g.position.set(x, 0, z); g.rotation.y = rot;
   const n = { id, name, g, talk, home: { x, z, rot }, excl: sprite(exclTex, g, 2.35, 0.5), news: opts.news || (() => false),
-    col: opts.noCol ? null : addCol(x - 0.35, z - 0.35, x + 0.35, z + 0.35, false), hidden: false, mapC: opts.mapC || '#2b1d12' };
+    col: opts.noCol ? null : addCol(x - 0.35, z - 0.35, x + 0.35, z + 0.35, false), hidden: false, mapC: opts.mapC || '#2b1d12', day: !!opts.day };
   npcs.push(n); return n;
 }
 function hideNpc(n, h = true) { n.hidden = h; n.g.visible = !h; if (n.col) n.col.off = h; }
 
-const padre = npc('padre', 'Padre Jerónimo', -12.7, -6, Math.PI / 2 + 0.3,
+const padre = npc('padre', 'Padre Jerónimo', 356.4, -1.4, 0.4,
   { robe: 0x1d1d24, shirt: 0x1d1d24, skin: 0xe0b48e, hat: 'biretta', beard: 0x8a8a8a }, talkPadre,
   { news: () => S.ate && (!S.pagesQuest || (S.pages.size === 3 && !S.canRead)), mapC: '#1d1d24' });
 const catalina = npc('catalina', 'Catalina, panadera', -7, -7.3, 0,
-  { skirt: 0x7a3b5a, shirt: 0xe9dcc0, apron: 0xf3ecd8, hair: 0x3a2212, long: true, hat: 'scarf', hatC: 0xc9b27a }, talkCatalina);
+  { skirt: 0x7a3b5a, shirt: 0xe9dcc0, apron: 0xf3ecd8, hair: 0x3a2212, long: true, hat: 'scarf', hatC: 0xc9b27a }, talkCatalina, { day: true });
 const vecina = npc('vecina', 'Vecina chismosa', -10.4, -7.3, Math.PI / 2,
-  { skirt: 0x3c5a7a, shirt: 0xd9cdb0, hat: 'scarf', hatC: 0x8a3b2a, hair: 0x5a4030 }, talkVecina);
+  { skirt: 0x3c5a7a, shirt: 0xd9cdb0, hat: 'scarf', hatC: 0x8a3b2a, hair: 0x5a4030 }, talkVecina, { day: true });
 const pescadero = npc('pescadero', 'Pescadero', 7, -7.3, 0,
-  { shirt: 0xcfd6d8, pants: 0x3a4a5a, apron: 0xe8e8e0, hair: 0x1a1a1a, beard: 0x1a1a1a, hat: 'cap', hatC: 0x2f6a9e }, talkPescadero);
+  { shirt: 0xcfd6d8, pants: 0x3a4a5a, apron: 0xe8e8e0, hair: 0x1a1a1a, beard: 0x1a1a1a, hat: 'cap', hatC: 0x2f6a9e }, talkPescadero, { day: true });
 const capataz = npc('capataz', 'Mateo, capataz', 6.2, -17.6, -Math.PI / 2 + 0.4,
   { shirt: 0xc9b48a, vest: 0x3a2a1a, pants: 0x3a3028, hair: 0x2a1a10, beard: 0x2a1a10, hat: 'wide', hatC: 0x6b4a2a }, talkCapataz,
-  { news: () => S.ate && (!S.crateQuest || (S.cratesDone && !S.manifest && S.rep >= 40)), mapC: '#6b4a2a' });
-const marinero = npc('marinero', 'Bernal, marinero viejo', 13.7, -6, -Math.PI / 2,
+  { news: () => S.ate && (!S.crateQuest || (S.cratesDone && !S.manifest && S.rep >= 40)), mapC: '#6b4a2a', day: true });
+const marinero = npc('marinero', 'Bernal, marinero viejo', 295.8, 0.6, Math.PI / 2,
   { shirt: 0xd8d0b8, vest: 0x2f3e5a, pants: 0x6a5a40, hair: 0xb0b0b0, beard: 0xb0b0b0, hat: 'cap', hatC: 0xa0302a, skin: 0xc48a5e }, talkMarinero,
   { news: () => S.purse === 'have', mapC: '#2f3e5a' });
-const remedios = npc('remedios', 'Doña Remedios', 13.2, 7.5, -Math.PI / 2,
+const remedios = npc('remedios', 'Doña Remedios', 420.8, -0.5, 0,
   { skirt: 0x2b2b33, shirt: 0x3a3a44, hat: 'scarf', hatC: 0x1a1a1f, hair: 0xcccccc, skin: 0xd8a882 }, talkRemedios,
   { news: () => (S.jug === 0 && !S.remedios) || S.jug === 2, mapC: '#2b2b33' });
-const nino1 = npc('nino', 'Niños jugando', 4.2, 2.2, -0.8, { shirt: 0xd8b070, pants: 0x5a4a30, hair: 0x2a1a10, scale: 0.68 }, talkNinos);
-const nino2 = npc('nina', 'Niños jugando', 5.3, 2.9, Math.PI + 0.9, { skirt: 0x6a8a5a, shirt: 0xe0d4b8, hair: 0x5a3a1a, long: true, scale: 0.66 }, talkNinos);
+const nino1 = npc('nino', 'Niños jugando', 4.2, 2.2, -0.8, { shirt: 0xd8b070, pants: 0x5a4a30, hair: 0x2a1a10, scale: 0.68 }, talkNinos, { day: true });
+const nino2 = npc('nina', 'Niños jugando', 5.3, 2.9, Math.PI + 0.9, { skirt: 0x6a8a5a, shirt: 0xe0d4b8, hair: 0x5a3a1a, long: true, scale: 0.66 }, talkNinos, { day: true });
 const centinela = npc('centinela', 'Marinero de guardia', 1.0, -29.5, 0.5,
-  { shirt: 0xe0d8c0, pants: 0x5a3a2a, vest: 0x8a2a22, hair: 0x1a1a1a, hat: 'cap', hatC: 0x2f3e5a }, talkCentinela, { mapC: '#8a2a22' });
+  { shirt: 0xe0d8c0, pants: 0x5a3a2a, vest: 0x8a2a22, hair: 0x1a1a1a, hat: 'cap', hatC: 0x2f3e5a }, talkCentinela, { mapC: '#8a2a22', day: true });
 const alguacil = npc('alguacil', 'Alguacil del muelle', -7, -21.2, Math.PI / 2,
   { shirt: 0x2a2a30, vest: 0x5a1a1a, pants: 0x1a1a20, hair: 0x2a1a10, beard: 0x2a1a10, hat: 'wide', hatC: 0x111111 }, talkAlguacil, { noCol: true, mapC: '#5a1a1a' });
 hideNpc(alguacil);
+// Gente del barrio (de día)
+const estibador = npc('estibador', 'Estibador', -12.5, -14.5, 0.3, { shirt: 0xd8cdb0, pants: 0x4a4030, hair: 0x1a1a1a, sash: 0x2f3e5a, skin: 0xc48a5e }, talkEstibador, { day: true });
+const aguador = npc('aguador', 'Aguador', -3.2, 3.6, 0.5, { shirt: 0xc9b48a, vest: 0x6a5a40, pants: 0x4a3b2a, hair: 0x2a1a10, beard: 0x2a1a10, hat: 'wide', hatC: 0x8a6a3a }, talkAguador, { day: true });
+mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.6, 6), col(0xc0704a), -2.5, 0.3, 3.4); // su cántaro grande
+const sacristan = npc('sacristan', 'Sacristán', -47.6, 0.8, 0.3, { robe: 0x2a2a30, shirt: 0xf3ecd8, skin: 0xe0b48e, hair: 0x6a5a4a }, talkSacristan, { day: true });
+const ciego = npc('ciego', 'Ciego de las coplas', -52.5, 5.5, 0.4, { shirt: 0x6a5a40, vest: 0x3a3028, pants: 0x3a3028, hair: 0xb0b0b0, beard: 0xb0b0b0, hat: 'wide', hatC: 0x3a3028 }, talkCiego, { day: true });
+mesh(new THREE.BoxGeometry(0.55, 0.08, 0.04), col(0x1a1010), 0, 0.03, 0.2, ciego.g.userData.parts.head); // venda
+const mendigo = npc('mendigo', 'Mendigo', -32.4, -3.5, Math.PI / 2, { shirt: 0x8a7a5a, pants: 0x5a4a3a, hair: 0x8a8a8a, beard: 0x8a8a8a, skin: 0xc48a5e }, talkMendigo, { day: true });
+const lavandera = npc('lavandera', 'Lavandera', -63.5, 1.2, 0, { skirt: 0x5a6a8a, shirt: 0xf3ecd8, apron: 0xe8e2d0, hair: 0x2a1a10, long: true, hat: 'scarf', hatC: 0xf3ecd8 }, talkLavandera, { day: true });
+mesh(new THREE.CylinderGeometry(0.5, 0.4, 0.35, 8), col(0x9a6a2a), -62.5, 0.18, 1.4);
+const pescador1 = npc('pescador', 'Pescador', 35, -5.2, -0.6, { shirt: 0xcfd6d8, pants: 0x3a4a5a, hair: 0x1a1a1a, hat: 'cap', hatC: 0x8a2a22, skin: 0xc48a5e }, talkPescador1, { day: true });
+const pescador2 = npc('pescadorv', 'Pescador viejo', 37.6, -7.2, -2.2, { shirt: 0xb8b0a0, pants: 0x3a4a5a, hair: 0xcccccc, beard: 0xcccccc, skin: 0xb87a4e }, talkPescador2, { day: true });
+const soldado = npc('soldado', 'Soldado del castillo', 44.8, -12, -Math.PI / 2, { shirt: 0xd8c070, vest: 0x8a2a22, sleeve: 0xd8c070, pants: 0x3a3028, hair: 0x2a1a10, beard: 0x2a1a10, hat: 'wide', hatC: 0x2a2a2a }, talkSoldado, { day: true });
+{ const pike = mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.2, 4), col(0x5a3418), 0, -0.2, 0.1, soldado.g.userData.parts.armR); pike.position.y = 0.6; }
+const ninoPesca = npc('ninopesca', 'Niño pescando', 53.4, 14, Math.PI / 2, { shirt: 0xe0d4b8, pants: 0x5a4a30, hair: 0x3a2212, scale: 0.68 }, talkNinoPesca, { day: true });
+{ const rod = mesh(new THREE.CylinderGeometry(0.02, 0.03, 2.6, 4), col(0x8a6a3a), 54.4, 1.4, 14); rod.rotation.z = -1.1; }
+// Gente de los interiores
+const tabernero = npc('tabernero', 'Tabernero', 302, -3.2, 0, { shirt: 0xe8e0cc, apron: 0xd8d0b8, pants: 0x4a3b2a, hair: 0x2a1a10, beard: 0x2a1a10, skin: 0xd09a70 }, talkTabernero);
+const naipes1 = npc('naipes', 'Jugadores de naipes', 301.9, 1.2, Math.PI / 2, { shirt: 0xd8d0b8, vest: 0x5a2a2a, pants: 0x3a3028, hair: 0x1a1a1a, hat: 'cap', hatC: 0x2f3e5a }, talkNaipes);
+const naipes2 = npc('naipes2', 'Jugadores de naipes', 304.1, 1.2, -Math.PI / 2, { shirt: 0xc9b48a, pants: 0x4a4030, hair: 0x5a3a1a, beard: 0x5a3a1a, skin: 0xc48a5e }, talkNaipes);
+const borracho = npc('borracho', 'Borracho', 295, -2.8, 0.8, { shirt: 0xb8a888, vest: 0x4a3a2a, pants: 0x4a3b2a, hair: 0x6a4a2a, beard: 0x6a4a2a, skin: 0xd88a6a }, talkBorracho);
+borracho.g.rotation.z = 0.12;
+const centinelaT = npc('centinelaT', 'Marinero de guardia', 300.8, -1.5, 0.3, { shirt: 0xe0d8c0, pants: 0x5a3a2a, vest: 0x8a2a22, hair: 0x1a1a1a, hat: 'cap', hatC: 0x2f3e5a }, talkCentinelaT, { mapC: '#8a2a22' });
+hideNpc(centinelaT);
+const tomas = npc('tomas', 'Hermano Tomás', 364, -1.6, -0.5, { robe: 0x1d1d24, shirt: 0x1d1d24, skin: 0xe8c09a, hair: 0x8a5a2a }, talkTomas);
+const mozo = npc('mozo', 'Juanillo, mozo del almacén', 482.6, 3.4, -0.4, { shirt: 0xd8c8a0, pants: 0x5a4a30, hair: 0x3a2212, skin: 0xd9a77a, scale: 0.9 }, talkMozo,
+  { news: () => S.oilQuest && S.oil === 0, mapC: '#a88050' });
+const beata = npc('beata', 'Beata', 536.2, -3.5, Math.PI, { skirt: 0x1a1a1f, shirt: 0x1a1a1f, hat: 'scarf', hatC: 0x1a1a1f, hair: 0x6a6a6a }, talkBeata);
+const boticario = npc('boticario', 'Maese Lucas, boticario', 600, -1.6, 0, { robe: 0x2f4a3a, shirt: 0x2f4a3a, skin: 0xe0b48e, hair: 0x9a9a9a, beard: 0x9a9a9a, hat: 'cap', hatC: 0x1a1a1f }, talkBoticario,
+  { news: () => S.oil === 1, mapC: '#2f4a3a' });
 // piedritas de los niños
 for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(0.08, 0.06, 0.08), col(0xeeeeee), 4.6 + rnd() * 0.6, 0.03, 2.4 + rnd() * 0.5);
 
@@ -674,7 +842,9 @@ const PAGE_TEXT = [
   ['…y hay en Potosí un cerro todo de plata, tanto que dicen los soldados que con ella se podría tender un puente desde las Indias hasta Castilla…'],
 ];
 const pageMeshes = [];
-[[2.6, -0.6], [-9.2, -21.6], [-21.5, 4.2]].forEach(([x, z], i) => {
+// una en el fondo del almacén, otra entre las barcas de la Caleta y otra junto al altar de la Virgen
+const PAGES = [[475, -4.2], [38.2, -13.4], [544.2, -6.2]];
+PAGES.forEach(([x, z], i) => {
   const m = mesh(new THREE.PlaneGeometry(0.6, 0.6), lam({ map: T.page, side: THREE.DoubleSide }), x, 0.6, z); pageMeshes.push(m);
   item(x, z, 'Recoger hoja', () => {
     S.pages.add(i); m.visible = false; sfx.pick();
@@ -696,6 +866,10 @@ item(0, -4, 'Llenar el cántaro', () => {
 // Cesta de pan (robar)
 item(-6.9, -5.4, 'Tomar pan', stealBread, () => !S.ate);
 
+// Puertas: caminar contra ellas (o tocar) para entrar; el hueco del murete para salir
+for (const r of rooms) { const d = r.door;
+  item(d.x + d.nx * 0.7, d.z + d.nz * 0.7, 'Entrar: ' + r.name, () => enterRoom(r), () => true, null, 1.1);
+  item(r.cx, r.z1 - 0.3, 'Salir', () => exitRoom(r), () => true, null, 1.0); }
 // Cántaro en la mano
 const jugMesh = mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.4, 6), col(0xc0704a), 0, -0.55, 0.12, pedro.userData.parts.armR); jugMesh.visible = false;
 
@@ -790,7 +964,8 @@ function talkCatalina() {
   if (S.ate) return say([['Catalina, panadera', S.breadHow === 'robado' ? 'Juraría que esta mañana me faltaba un pan… Tú no habrás visto nada, ¿verdad, muchacho?' : 'Buen día, Pedro. Pan del día, tierno como la conciencia de un fraile.']]);
   if (clock.elapsedTime < cat.angryUntil) return say([['Catalina, panadera', '¡Tú! Ni te acerques a mi cesta, ratero. Tengo un ojo en el pan y el otro en ti.']]);
   const ch = [['Mirar el pan y suspirar', () => say([['Catalina, panadera', 'Mirar es gratis. Comer, dos maravedís.']])]];
-  if (S.purse === 'kept') ch.unshift(['Comprar pan (2 maravedís)', () => { S.coinsUsed = true; say([['Catalina, panadera', 'Toma, y que te aproveche.']], () => eat('comprado')); }]);
+  if (S.coins) ch.unshift(['Comprar pan con tu paga (2 maravedís)', () => say([['Catalina, panadera', '¿Dinero honrado? ¡Milagro! Toma, el más tierno de la cesta.']], () => eat('pagado'))]);
+  else if (S.purse === 'kept') ch.unshift(['Comprar pan (2 maravedís)', () => { S.coinsUsed = true; say([['Catalina, panadera', 'Toma, y que te aproveche.']], () => eat('comprado')); }]);
   if (S.purse === 'have') ch.unshift(['Pagar con la bolsa que encontraste', () => {
     S.purse = 'kept'; S.coinsUsed = true;
     say([['Pedro', '(No es mía… pero el que la perdió seguro come todos los días.)'], ['Catalina, panadera', 'Toma, y que te aproveche. ¡Qué bolsa más bonita, con su ancla y todo!']], () => eat('comprado'));
@@ -823,11 +998,12 @@ function talkPadre() {
   if (!S.pagesQuest) {
     S.pagesQuest = true;
     return say([['Padre Jerónimo', 'Ah, mi antiguo alumno. Te enseñé las letras a medias antes de que te escaparas del colegio… ¿te acuerdas?'],
-      ['Padre Jerónimo', 'Esta mañana el levante me arrancó de las manos tres hojas de una crónica de las Indias. Volaron por todo el barrio.'],
+      ['Padre Jerónimo', 'Esta mañana el levante me arrancó de las manos tres hojas de una crónica de las Indias. Volaron por media Cádiz.'],
       ['Padre Jerónimo', 'Tráemelas y terminamos aquellas lecciones. Un hombre que sabe leer tiene una llave que abre muchas puertas.'],
       ['Pedro', '(Una llave… Eso me interesa más que la doctrina.)']]);
   }
-  if (S.pages.size < 3) return say([['Padre Jerónimo', `Llevas ${S.pages.size} de las 3 hojas. El viento sopla hacia el mar y hacia los callejones; busca bien.`]]);
+  if (S.pages.size < 3) return say([['Padre Jerónimo', `Llevas ${S.pages.size} de las 3 hojas. El levante las desparramó lejos: hacia la playa de la Caleta, hacia Santa María… y el viento se cuela por cualquier puerta abierta.`],
+    ['Padre Jerónimo', 'Pregunta por ahí. En Cádiz siempre hay alguien que lo ha visto todo.']]);
   if (!S.canRead) {
     return say([['Padre Jerónimo', (S.lessonNow ? 'Siéntate' : '¡Las tres! Siéntate') + ', que esto va para largo. A ver… esta es la A, como en «Amén». Esta es la O, como en «oro»…'],
       ['Pedro', '(La O de oro. Esa me la acuerdo seguro.)']], () => ellipsis(['Algunas semanas después…', 'Cada tarde, en el patio del colegio, Pedro copia letras con un carbón sobre una tabla.'], () => {
@@ -904,6 +1080,113 @@ function talkCentinela() {
   say([['Marinero de guardia', 'Alto ahí. A la galeona no sube nadie sin licencia de la Casa de Contratación de Sevilla.'],
        ['Marinero de guardia', 'Ni grumetes, ni curas, ni pícaros con cara de hambre. Circula.']]);
 }
+// ---- Gente nueva del puerto, Santa María y la Caleta ----
+function talkEstibador() {
+  if (!S.pages.has(0)) return say([['Estibador', 'Uf, qué día. El levante de esta mañana lo revolvió todo: hasta vi un papel colarse volando por la puerta del almacén.'],
+    ['Estibador', 'Ahí dentro es un laberinto de fardos. Si entras, no tires nada, que el mozo es un quejica.']]);
+  say([['Estibador', 'Carga, descarga, carga… Cuando sea viejo me voy a las Indias. O al cementerio, lo que llegue primero.']]);
+}
+function talkAguador() {
+  say([['Aguador', '¡Agua fresca, agua! ¿Sabes por qué en Cádiz se vende el agua? Porque no hay un solo río: todo es aljibe, pozo salobre o agua que viene en barcas desde El Puerto.'],
+    ['Aguador', 'La fuente de la plaza es de aljibe. Bebe, que es gratis… por ahora.']]);
+}
+function talkSacristan() {
+  if (!S.pages.has(2)) return say([['Sacristán', 'La iglesia de Santa Cruz está abierta de sol a sol. Esta mañana se coló el levante por la puerta y me tumbó hasta los cirios.'],
+    ['Sacristán', 'Vi algo blanco volar hacia el altar de la Virgen, a un costado. A mí la espalda ya no me deja agacharme.']]);
+  say([['Sacristán', 'Ve con Dios, muchacho. Y si rezas, reza bajito, que la beata se ofende.']]);
+}
+const COPLAS = [
+  ['«Al que se embarca en Cádiz / le prometen oro y plata; / la mar le cobra el pasaje / y el Perú, lo que le falta.»', '(Alegre no es, pero se pega.)'],
+  ['«En las Indias, dicen, hay / reyes que comen en oro; / yo, que no veo, te digo: / el que mucho mira, llora.»', '(Este ciego ve más que muchos.)'],
+  ['«Ni licencia ni padrino, / ni apellido ni dinero: / para ser señor en Indias / basta con mentir primero.»', '(Basta con mentir primero… Esa me la guardo.)'],
+];
+function talkCiego() {
+  const [c, p] = COPLAS[(S.copla = ((S.copla ?? -1) + 1)) % COPLAS.length];
+  say([['Ciego de las coplas', S.copla ? 'Otra, ¿eh? Esta va de regalo también, que tienes los bolsillos tan vacíos como mis ojos.' : 'Una copla por una moneda, muchacho. Para ti, gratis: se te oye el hambre en los pasos.'],
+    ['Ciego de las coplas', c], ['Pedro', p]]);
+}
+function talkMendigo() {
+  if (S.gaveAlms) return say([['Mendigo', 'Dios te lo pague, hijo. Los que no tenemos nada lo vemos todo: si buscas algo en este barrio, pregúntale a la beata o al sacristán.']]);
+  const lines = [['Mendigo', 'Una limosna, por amor de Dios… que hoy no ha caído ni un mendrugo.']];
+  if (S.coins || S.purse === 'kept') lines[0][2] = [['Darle unas monedas', () => {
+    S.gaveAlms = true; addRep(5, 'Diste limosna'); say([['Mendigo', '¡Bendito seas! En Santa María se va a saber que el chico del callejón tiene buen corazón.']]); }],
+    ['Seguir de largo', () => say([['Mendigo', 'Ve con Dios, igual.']])]];
+  else if (S.purse === 'have') lines.push(['Pedro', '(Esta bolsa no es mía. Primero tendría que averiguar de quién es.)']);
+  else lines.push(['Pedro', 'Si tuviera, abuelo, se la daba. Hoy no tengo ni para mí.'], ['Mendigo', 'Ya lo veo, hijo. Si algún día te sobra, acuérdate de este viejo.']);
+  say(lines);
+}
+function talkLavandera() {
+  const lines = [['Lavandera', 'Sábanas del boticario, del cura y del corregidor. Todos ensucian igual, muchacho, no te creas.']];
+  if (!S.oilQuest) lines.push(['Lavandera', 'Y hablando del boticario: Maese Lucas anda que trina. Se le acabó el aceite para los ungüentos y nadie se lo trae del puerto. Su botica es esa, la del cartel verde.']);
+  else if (S.oil === 2) lines.push(['Lavandera', 'Dice Maese Lucas que eres un mozo de fiar. Mira tú, quién lo diría.']);
+  say(lines);
+}
+function talkPescador1() {
+  if (!S.pages.has(1)) return say([['Pescador', 'Esta mañana el levante soplaba tan fuerte que una hoja de papel vino a caer aquí, entre las barcas. Ahí sigue, en la arena.'],
+    ['Pescador', 'Yo no la toco: el papel con letras trae pleitos.']]);
+  say([['Pescador', 'La Caleta es lo mejor de Cádiz: de un lado el castillo, del otro el mar abierto. Y ni un alguacil.']]);
+}
+function talkPescador2() {
+  say([['Pescador viejo', 'Mi hijo se fue con la flota hace tres años. Ni una carta. Allá en las Indias a todos se les olvida escribir.'], ['Pescador viejo', '…O no saben.']]);
+}
+function talkSoldado() {
+  say([['Soldado del castillo', 'Alto. Este es el castillo de Santa Catalina y no es lugar de paseo.'],
+    ['Soldado del castillo', 'Lo levantaron después del saqueo del noventa y seis. Hace veinticuatro años los ingleses del conde de Essex entraron a sangre y fuego y quemaron media ciudad.'],
+    ['Soldado del castillo', 'Desde entonces miramos el mar de día y de noche. Tú mira por dónde pisas.']]);
+}
+function talkNinoPesca() {
+  say([['Niño pescando', '¡Shh, que espantas a los peces! Llevo toda la mañana y solo pesqué una bota vieja.'],
+    ['Niño pescando', 'Cuando sea grande me voy de grumete. Dicen que los grumetes comen todos los días.']]);
+}
+function talkTabernero() {
+  if (S.night) return say([['Tabernero', 'Esta noche hay jaleo: media tripulación de la galeona se despide de Cádiz a jarra llena. Hasta el de la pasarela anda por aquí.']]);
+  if (!S.ate) return say([['Tabernero', 'Aquí se fía a marineros con paga, no a muchachos con hambre. Si no vas a pedir, no me ocupes la barra.']]);
+  say([['Tabernero', 'Si buscas historias de las Indias, el viejo Bernal no se calla nunca. Ahí lo tienes, en su rincón.']]);
+}
+function talkNaipes() {
+  say([['Jugadores de naipes', '¡Primera! …No mires las cartas, chaval, que das mala suerte.'],
+    ['Jugadores de naipes', 'Este de aquí perdió anoche la paga de un mes. Mañana zarpa y se va a las Indias a recuperarla.']]);
+}
+function talkBorracho() {
+  say([['Borracho', '¿Sabes… sabes lo que es el Paitití? Yo tampoco. Pero brindo por él. ¡Hip!'], ['Borracho', 'Un reino de oro en la selva… Si lo encuentras, acuérdate de este pobre… ¿cómo me llamaba?']]);
+}
+function talkCentinelaT() {
+  say([['Marinero de guardia', 'Ni una palabra, muchacho. El alguacil cree que estoy en la pasarela.'], ['Marinero de guardia', 'Total, ¿quién va a querer subirse a esa galeona de noche?']]);
+}
+function talkTomas() {
+  if (!S.ate) return say([['Hermano Tomás', 'Pedro, el que se escapó por la tapia. Estás en los huesos, hijo. Ve a comer algo antes de que el padre te vea así.']]);
+  if (!S.pagesQuest) return say([['Hermano Tomás', 'El padre Jerónimo anda revuelto: el viento le voló unas hojas de su crónica. Háblale, que fuiste su alumno.']]);
+  if (!S.canRead) return say([['Hermano Tomás', 'El viento es caprichoso: una hoja puede acabar en la playa, otra colarse por una puerta abierta. Busca donde nadie busca… y pregunta, que la gente habla.']]);
+  say([['Hermano Tomás', 'El padre dice que aprendes rápido. Demasiado rápido, dice. No sé si es un elogio.']]);
+}
+function talkMozo() {
+  if (S.oilQuest && S.oil === 0) {
+    S.oil = 1; sfx.pick();
+    return say([['Juanillo, mozo del almacén', '¿La botija de Maese Lucas? ¡Se me había olvidado del todo! Toma, llévasela tú, que yo no puedo dejar el almacén.'],
+      ['', 'Juanillo te da una botija de aceite. Pesa lo suyo.']]);
+  }
+  if (S.oil >= 1) return say([['Juanillo, mozo del almacén', 'Dile a Maese Lucas que la próxima la venga a buscar él.']]);
+  const lines = [['Juanillo, mozo del almacén', 'Cuidado con los fardos, que si se cae uno te aplasta. Aquí dentro hay de todo: aceite, vino, jabón… y ratas como gatos.']];
+  if (!S.pages.has(0)) lines.push(['Juanillo, mozo del almacén', 'Esta mañana entró volando un papel y se metió al fondo, entre los fardos. Yo no tengo tiempo de andar buscando papelitos.']);
+  say(lines);
+}
+function talkBeata() {
+  const lines = [['Beata', 'Shhh. Estoy rezando por las almas de los que se fueron a las Indias.'], ['Beata', 'Son muchas. Y por las de los que vuelven, más todavía: vuelven sin alma.']];
+  if (!S.pages.has(2)) lines.push(['Beata', 'Y deja de mirar el altar de la Virgen como si hubiera algo. …Bueno, sí: hay un papel tirado al lado. El sacristán es un vago.']);
+  say(lines);
+}
+function talkBoticario() {
+  if (S.oil === 1) {
+    S.oil = 2; S.coins = true; addRep(10, 'Le hiciste un recado al boticario');
+    return say([['Maese Lucas, boticario', '¡Mi aceite! Por fin. Con esto hago el ungüento para la gota del corregidor.'],
+      ['Maese Lucas, boticario', 'Toma, unos maravedís por el recado. Que nadie diga que en esta botica no se paga.'], ['', 'Ganaste unos maravedís. Dinero honrado, para variar.']]);
+  }
+  if (S.oil === 2) return say([['Maese Lucas, boticario', 'Jarabe de adormidera, polvo de cuerno de unicornio… bueno, de cabra. No se lo digas a nadie.']]);
+  if (S.oilQuest) return say([['Maese Lucas, boticario', 'El almacén del oeste, en el muelle. Pregúntale a Juanillo, el mozo.']]);
+  S.oilQuest = true;
+  say([['Maese Lucas, boticario', '¿Buscas trabajo? Necesito una botija de aceite del almacén del puerto, el del oeste. El mozo, Juanillo, me la debe desde ayer.'],
+    ['Maese Lucas, boticario', 'Tráemela y te pago. En dinero, no en jarabes.']]);
+}
 function talkAlguacil() { caughtByGuard(); }
 let onPlank = false;
 function plankBust() {
@@ -925,31 +1208,55 @@ function plankBust() {
 }
 
 /* ================= Noche y sigilo ================= */
+// Luz interior: fondo oscuro y niebla corta, para que no se vea nada más allá de las paredes
+const INSIDE = { sky: 0x140e0a, fog: 0x140e0a, hemi: 1.3, dir: 1.0, dirC: 0xffd6a0 };
+const INSIDE_N = { sky: 0x0a0806, fog: 0x0a0806, hemi: 0.8, dir: 0.45, dirC: 0xffb070 };
 function setNight(on) {
-  const P = on ? NIGHT : DAY; S.night = on;
+  S.night = on; const P = S.inside ? (on ? INSIDE_N : INSIDE) : on ? NIGHT : DAY;
   scene.background.set(P.sky); scene.fog.color.set(P.fog); hemi.intensity = P.hemi; sun.intensity = P.dir; sun.color.set(P.dirC);
+  scene.fog.near = S.inside ? 20 : 24; scene.fog.far = S.inside ? 45 : 52;
   lamps.forEach((l) => { l.glass.material.emissive.set(on ? 0xffb060 : 0x000000); if (l.L) l.L.intensity = on ? 7 : 0; });
   guardLight.intensity = on ? 6 : 0;
 }
 function startNight() {
   S.mode = 'cut';
   fadeTo(1, () => {
-    setNight(true);
-    hideNpc(centinela); hideNpc(capataz); hideNpc(catalina); hideNpc(vecina); hideNpc(pescadero); hideNpc(nino1); hideNpc(nino2); hideNpc(alguacil, false);
+    S.inside = null; setNight(true);
+    for (const n of npcs) if (n.day) hideNpc(n);
+    hideNpc(alguacil, false); hideNpc(centinelaT, false);
     catEye.visible = catBubble.visible = vecBubble.visible = false;
-    marinero.g.position.set(13.7, 0, -4.5);
     pedro.position.set(0, 0, -11); pedro.rotation.y = Math.PI;
     fadeTo(0, () => { S.mode = 'play'; say([['', 'Cae la noche sobre Cádiz. La marea sube. En el muelle solo brilla el farol del alguacil.'],
       ['', 'Llega a la pasarela de la galeona sin que el alguacil te vea. Escóndete detrás de las cajas y espera tu momento.']]); });
+  });
+}
+// ---- Entrar y salir de los edificios ----
+let lockT = 0;
+const curRoom = () => S.inside ? rooms.find((r) => r.id === S.inside) : null;
+function enterRoom(r) {
+  if (S.mode !== 'play' || dlg.cur) return;
+  if (S.night && r.lock()) { if (clock.elapsedTime > lockT) { lockT = clock.elapsedTime + 4; say([['', '(La puerta está cerrada a estas horas.)']]); } return; }
+  S.mode = 'cut'; blip(330, 0.08, 'triangle');
+  fadeTo(1, () => {
+    S.inside = r.id; pedro.position.set(r.spawn[0], 0, r.spawn[1]); pedro.rotation.y = Math.PI; setNight(S.night); snapCam(); discover(r.zone);
+    fadeTo(0, () => { if (S.mode === 'cut') S.mode = 'play'; });
+  });
+}
+function exitRoom(r) {
+  if (S.mode !== 'play' || dlg.cur) return;
+  S.mode = 'cut'; blip(330, 0.08, 'triangle');
+  fadeTo(1, () => {
+    const d = r.door; S.inside = null; pedro.position.set(d.x + d.nx * 0.9, 0, d.z + d.nz * 0.9); pedro.rotation.y = Math.atan2(d.nx, d.nz); setNight(S.night); snapCam();
+    fadeTo(0, () => { if (S.mode === 'cut') S.mode = 'play'; });
   });
 }
 function caughtByGuard() {
   if (S.mode !== 'play' || dlg.cur) return;
   S.caught++; sfx.bad();
   const lines = [['Alguacil del muelle', '¡Eh, tú! ¿Qué haces merodeando el muelle a estas horas? ¡Fuera de aquí, rata de puerto!']];
-  const coins = S.purse === 'kept' || S.purse === 'have';
-  if (coins) lines[0][2] = [['Ofrecerle los maravedís de la bolsa', () => {
-    S.purse = 'kept'; S.endHow = 'soborno'; addRep(-5, 'Sobornaste al alguacil');
+  const coins = S.purse === 'kept' || S.purse === 'have' || S.coins;
+  if (coins) lines[0][2] = [[S.coins ? 'Ofrecerle tus maravedís' : 'Ofrecerle los maravedís de la bolsa', () => {
+    if (S.purse === 'have') S.purse = 'kept'; S.endHow = 'soborno'; addRep(-5, 'Sobornaste al alguacil');
     say([['Alguacil del muelle', '…Hmm. Esta noche tengo muy mala vista. Muy mala. Date prisa antes de que se me cure.']], () => endChapter());
   }], ['Salir corriendo', () => sendBack()]];
   else lines.push(['', 'El alguacil te arrastra de la oreja hasta la plaza.']);
@@ -1006,7 +1313,7 @@ function showEnd() {
   const how = { sigilo: 'Te colaste sin que nadie te viera', soborno: 'Compraste el silencio del alguacil' }[S.endHow];
   overlay.innerHTML = `<h2>CAPÍTULO 1 COMPLETO</h2><h1>Cádiz, 1620</h1>
     <p>Fama final: ${S.rep}</p>
-    <p>El pan: ${{ robado: 'robado', ganado: 'ganado con trabajo', comprado: 'comprado con dinero ajeno' }[S.breadHow] || '—'} · La bolsa: ${{ returned: 'devuelta', kept: 'te la quedaste', none: 'nunca la encontraste', have: 'la llevas encima' }[S.purse]}</p>
+    <p>El pan: ${{ robado: 'robado', ganado: 'ganado con trabajo', comprado: 'comprado con dinero ajeno', pagado: 'pagado con tu sueldo' }[S.breadHow] || '—'} · La bolsa: ${{ returned: 'devuelta', kept: 'te la quedaste', none: 'nunca la encontraste', have: 'la llevas encima' }[S.purse]}</p>
     <p>${how}</p>
     <p style="margin-top:3em;color:#f6d36b">Continuará — Capítulo 2: La travesía</p><p>${TOUCH ? 'Toca' : 'Pulsa ENTER'} para volver a jugar</p>`;
 }
@@ -1184,6 +1491,16 @@ const ZONES = [
     desc: 'Estibadores, cajas y barriles. Manda Mateo, el capataz. De noche, el alguacil hace la ronda con su farol.' },
   { id: 'galeona', name: 'Espigón y galeona', rects: [[-2, -40, 10, -24]],
     desc: 'La galeona de la flota de Tierra Firme, rumbo a Portobelo. Sin licencia de la Casa de Contratación no sube nadie.' },
+  { id: 'santamaria', name: 'Barrio de Santa María', rects: [[-71, -16, -31, 20]],
+    desc: 'El barrio de pescadores y lavanderas, junto a la iglesia de Santa Cruz. Hay una botica, un pozo y un ciego que canta coplas por una moneda.' },
+  { id: 'caleta', name: 'La Caleta', rects: [[29, -20, 55, 20]],
+    desc: 'La playa de los pescadores, con las barcas varadas en la arena. La vigila el castillo de Santa Catalina, levantado después del saqueo inglés de 1596.' },
+  { id: 'almacen', name: 'Almacén del puerto', inside: true, rects: [],
+    desc: 'Fardos, toneles y botijas hasta el techo. Un laberinto donde se pierde cualquier cosa.' },
+  { id: 'iglesia', name: 'Iglesia de Santa Cruz', inside: true, rects: [],
+    desc: 'La iglesia mayor de Cádiz, reconstruida después del saqueo de 1596. Huele a cera y a incienso.' },
+  { id: 'botica', name: 'Botica de Maese Lucas', inside: true, rects: [],
+    desc: 'Tarros, alambiques y hierbas colgadas. Maese Lucas cura de todo… o eso dice.' },
 ];
 const ROUTE = [
   { name: 'Cádiz', year: 1620, x: 0.84, y: 0.2, desc: 'Puerto de las flotas de Indias. Capítulo 1.' },
@@ -1197,6 +1514,10 @@ const discovered = new Set(['callejon']);
 const zoneAt = (x, z) => ZONES.find((zn) => zn.rects.some(([x0, z0, x1, z1]) => x >= x0 && x < x1 && z >= z0 && z < z1));
 let selZone = 'callejon', mapView = 'cadiz';
 const toastEl = document.getElementById('toast'); let toastT = 0;
+function discover(id) {
+  const zn = ZONES.find((z) => z.id === id); if (!zn || discovered.has(id)) return;
+  discovered.add(id); selZone = id; toast('Nueva zona en el mapa: ' + zn.name); blip(880, 0.06, 'triangle');
+}
 function toast(msg) { toastEl.textContent = msg; toastEl.classList.add('show'); toastT = 2.6; }
 
 /* ================= Mapas (minimapa y mapa general) ================= */
@@ -1215,51 +1536,57 @@ function objectives() {
   const side = [];
   if (S.jug > 0 || S.remedios) side.push([S.remedios, 'Agua para Doña Remedios']);
   if (S.purse !== 'none') side.push([S.purse === 'returned' || S.purse === 'kept', 'La bolsa del ancla']);
+  if (S.oilQuest) side.push([S.oil === 2, S.oil === 1 ? 'El aceite del boticario (llévale la botija)' : 'El aceite del boticario']);
+  if (S.gaveAlms) side.push([true, 'Una limosna para el mendigo']);
   return { o, side };
 }
-function markerTargets() {
+// Los interiores están lejos (x > 200): vistos desde afuera, lo que hay adentro se marca en la puerta
+const roomOf = (x) => x > 200 ? rooms.find((r) => x >= r.x0 - 2 && x <= r.x1 + 2) || null : null;
+function mapPos(x, z, view) { const r = roomOf(x); return !r || r === view ? [x, z] : [r.door.x, r.door.z]; }
+// view: el interior que muestra el mapa (null = la ciudad)
+function markerTargets(view = null) {
   const t = [];
   for (const n of npcs) if (!n.hidden && n.news()) t.push([n.g.position.x, n.g.position.z]);
   if (S.jug === 1) t.push([0, -4]);
   if (S.night) t.push([3, -31]);
-  if (S.pagesQuest && !S.canRead) [[2.6, -0.6], [-9.2, -21.6], [-21.5, 4.2]].forEach((pp, i) => { if (!S.pages.has(i)) t.push(pp); });
-  if (!S.ate && !t.length) t.push([-7, -5.4], [13.2, 7.5]);
-  return t;
+  if (!S.ate && !t.length) t.push([-7, -5.4], [remedios.g.position.x, remedios.g.position.z]);
+  return t.filter(([x]) => !view || roomOf(x) === view).map(([x, z]) => mapPos(x, z, view));
 }
 // Dibuja Cádiz en un canvas: (cx, cz) es el centro de la vista y sc los píxeles por metro
 function drawMap(ctx, w, h, cx, cz, sc, o = {}) {
   const P = (x, z) => [w / 2 + (x - cx) * sc, h / 2 + (z - cz) * sc];
   const R = (x0, z0, x1, z1) => { const [a, b] = P(x0, z0); ctx.fillRect(a, b, (x1 - x0) * sc, (z1 - z0) * sc); };
-  const n = S.night;
+  const n = S.night, view = o.room || null;
   ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = n ? '#1a2a50' : '#3f7fb5'; ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = n ? '#6a6050' : '#cdbb92'; R(-60, -24, 60, 40);
-  ctx.fillStyle = n ? '#5a4a3a' : '#a8804e'; R(-60, -24, 60, -13);
+  ctx.fillStyle = view ? '#120c08' : n ? '#1a2a50' : '#3f7fb5'; ctx.fillRect(0, 0, w, h);
+  if (!view) for (const [x0, z0, x1, z1, c] of LAND) { ctx.fillStyle = n ? shade(c, 0.55) : c; R(x0, z0, x1, z1); }
   for (const r of mapRects) { ctx.fillStyle = n ? shade(r.c, 0.55) : r.c; R(r.x0, r.z0, r.x1, r.z1);
     if (sc > 4) { const [a, b] = P(r.x0, r.z0); ctx.strokeStyle = '#0002'; ctx.lineWidth = 1; ctx.strokeRect(a + 0.5, b + 0.5, (r.x1 - r.x0) * sc - 1, (r.z1 - r.z0) * sc - 1); } }
   ctx.fillStyle = '#7a4a22'; for (const c of crates) R(c.i, c.j, c.i + 1, c.j + 1);
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; for (const [i, j] of targets) { const [a, b] = P(i, j); ctx.strokeRect(a, b, sc, sc); }
-  if (o.fog) for (const zn of ZONES) if (!discovered.has(zn.id)) for (const [x0, z0, x1, z1] of zn.rects) {
+  if (o.fog) for (const zn of ZONES) if (!zn.inside && !discovered.has(zn.id)) for (const [x0, z0, x1, z1] of zn.rects) {
     ctx.fillStyle = '#d9c9a2'; R(x0, z0, x1, z1); ctx.strokeStyle = '#b8a27866'; ctx.lineWidth = 2;
     const [a, b] = P(x0, z0), ww = (x1 - x0) * sc, hh = (z1 - z0) * sc;
     ctx.save(); ctx.beginPath(); ctx.rect(a, b, ww, hh); ctx.clip();
     for (let k = -hh; k < ww; k += 10) { ctx.beginPath(); ctx.moveTo(a + k, b + hh); ctx.lineTo(a + k + hh, b); ctx.stroke(); }
     ctx.restore();
   }
-  for (const nn of npcs) if (!nn.hidden && !(o.fog && !discovered.has((zoneAt(nn.g.position.x, nn.g.position.z) || {}).id))) { const [a, b] = P(nn.g.position.x, nn.g.position.z); ctx.fillStyle = nn.mapC; ctx.fillRect(a - 3, b - 3, 6, 6); }
+  for (const nn of npcs) { const x = nn.g.position.x, z = nn.g.position.z;
+    if (nn.hidden || roomOf(x) !== view || (o.fog && !discovered.has((zoneAt(x, z) || {}).id))) continue;
+    const [a, b] = P(x, z); ctx.fillStyle = nn.mapC; ctx.fillRect(a - 3, b - 3, 6, 6); }
   if (n && !alguacil.hidden) { const g = alguacil.g, [a, b] = P(g.position.x, g.position.z);
     ctx.fillStyle = '#ffe06666'; ctx.beginPath(); ctx.moveTo(a, b); ctx.arc(a, b, CONE_LEN * sc, Math.PI / 2 - g.rotation.y - CONE_HALF, Math.PI / 2 - g.rotation.y + CONE_HALF); ctx.fill(); }
   if (o.labels) { ctx.font = F(o.labels, true); ctx.textAlign = 'center';
-    for (const zn of ZONES) { if (!discovered.has(zn.id)) continue; const [x0, z0, x1, z1] = zn.rects[0], [a, b] = P((x0 + x1) / 2, (z0 + z1) / 2);
+    for (const zn of ZONES) { if (zn.inside || !discovered.has(zn.id)) continue; const [x0, z0, x1, z1] = zn.rects[0], [a, b] = P((x0 + x1) / 2, (z0 + z1) / 2);
       const tw = ctx.measureText(zn.name).width, ax = clamp(a, tw / 2 + 5, w - tw / 2 - 5);
       ctx.fillStyle = '#f3e9cfcc'; ctx.fillRect(ax - tw / 2 - 3, b - o.labels + 1, tw + 6, o.labels + 3);
       ctx.fillStyle = zn.id === selZone ? '#8c2a22' : '#2b1d12'; ctx.fillText(zn.name, ax, b); }
     ctx.textAlign = 'left'; }
   const pulse = 3 + Math.sin(clock.elapsedTime * 6) * 1.5, rad = Math.min(w, h) / 2 - 7;
-  for (const [x, z] of markerTargets()) { let [a, b] = P(x, z);
+  for (const [x, z] of markerTargets(view)) { let [a, b] = P(x, z);
     if (o.round) { const dx = a - w / 2, dz = b - h / 2, d = Math.hypot(dx, dz); if (d > rad) { a = w / 2 + dx / d * rad; b = h / 2 + dz / d * rad; } }
     ctx.fillStyle = '#f6d36b'; ctx.strokeStyle = '#5a3d22'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a, b, pulse + 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-  { const [a, b] = P(pedro.position.x, pedro.position.z), r = pedro.rotation.y, k = o.round ? 1.2 : 1; ctx.fillStyle = '#d0302a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+  { const [a, b] = P(...mapPos(pedro.position.x, pedro.position.z, view)), r = pedro.rotation.y, k = o.round ? 1.2 : 1; ctx.fillStyle = '#d0302a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(a + Math.sin(r) * 9 * k, b + Math.cos(r) * 9 * k); ctx.lineTo(a + Math.sin(r + 2.4) * 7 * k, b + Math.cos(r + 2.4) * 7 * k);
     ctx.lineTo(a + Math.sin(r - 2.4) * 7 * k, b + Math.cos(r - 2.4) * 7 * k); ctx.closePath(); ctx.fill(); ctx.stroke(); }
 }
@@ -1295,6 +1622,8 @@ function invItems() {
   if (S.jug === 2) L.push(['🏺', 'Cántaro lleno', 'Pesa como un pecado mortal. Hay que llevárselo a Doña Remedios.']);
   if (S.purse === 'have') L.push(['👝', 'Bolsa con un ancla', 'Una bolsa de cuero que suena a maravedís. Tiene un ancla bordada.']);
   if (S.purse === 'kept') L.push(['🪙', 'Maravedís (ajenos)', 'Las monedas de la bolsa. Pueden abrir puertas… o cerrar bocas.']);
+  if (S.oil === 1) L.push(['🏺', 'Botija de aceite', 'El aceite de Maese Lucas, el boticario de Santa María.']);
+  if (S.coins) L.push(['🪙', 'Maravedís (ganados)', 'La paga de Maese Lucas. Dinero honrado, para variar.']);
   if (S.manifest) L.push(['📄', 'Manifiesto de carga', S.manifestRead ? 'La galeona zarpa esta noche. Barrica nº 7: vacía.' : 'Un papel lleno de números y sellos. Hay que saber leer.']);
   return L;
 }
@@ -1334,15 +1663,16 @@ function renderPanel() {
     } else {
       list = ROUTE.map((r, i) => i < progress ? `<div class="sel">◆ <b>${r.name}</b>${r.year ? ' · ' + r.year : ''}<br><small>${r.desc}</small></div>` : `<div class="locked">◇ ??? <small>(capítulo ${i + 1})</small></div>`).join('');
     }
-    const cw = mapView === 'cadiz' ? (WORLD.x1 - WORLD.x0) * 8 : 480, chh = mapView === 'cadiz' ? (WORLD.z1 - WORLD.z0) * 8 : 420;
+    const cw = mapView === 'cadiz' ? (WORLD.x1 - WORLD.x0) * MAPSC : 480, chh = mapView === 'cadiz' ? (WORLD.z1 - WORLD.z0) * MAPSC : 420;
     panelEl.innerHTML = `<h3>Mapa ${views} ${close}</h3><div class="mapwrap"><canvas id="bigmap" class="${mapView}" width="${cw}" height="${chh}"></canvas><div class="zones">${list}</div></div>`;
     drawPanelMap();
   }
 }
+const MAPSC = 7;
 function drawPanelMap() {
   const c = document.getElementById('bigmap'); if (!c) return; const ctx = c.getContext('2d');
   if (mapView === 'ruta') return drawRoute(ctx, c.width, c.height);
-  drawMap(ctx, c.width, c.height, (WORLD.x0 + WORLD.x1) / 2, (WORLD.z0 + WORLD.z1) / 2, 8, { fog: true, labels: 15 });
+  drawMap(ctx, c.width, c.height, (WORLD.x0 + WORLD.x1) / 2, (WORLD.z0 + WORLD.z1) / 2, MAPSC, { fog: true, labels: 22 });
 }
 
 /* ================= HUD ================= */
@@ -1360,7 +1690,7 @@ function updateHud(dt) {
   const cur = objectives().o.find(([d]) => !d); goalEl.textContent = cur ? '◆ ' + cur[1] : '';
   if (toastT > 0 && (toastT -= dt) <= 0) toastEl.classList.remove('show');
   miniX.setTransform(2, 0, 0, 2, 0, 0); miniX.save(); miniX.beginPath(); miniX.arc(64, 64, 64, 0, Math.PI * 2); miniX.clip();
-  drawMap(miniX, 128, 128, pedro.position.x, pedro.position.z, 4.6, { round: true }); miniX.restore();
+  drawMap(miniX, 128, 128, pedro.position.x, pedro.position.z, 4.6, { round: true, room: curRoom() }); miniX.restore();
   if (panel === 'mapa') drawPanelMap();
 }
 
@@ -1412,6 +1742,10 @@ function step() {
                   : Math.abs(p.x - cx) < 0.42 && (cz - p.z) * dj > 0 && (cz - p.z) * dj < 0.5 + player.r + 0.08; });
       if (front && !front.anim) { pushT += dt; if (pushT > 0.22) { pushT = 0; tryPush(front, di, dj); } } else pushT = 0;
       collide(p, player.r);
+      // puertas: caminar contra una puerta la abre; salir por el hueco del murete
+      if (!S.inside) { for (const r of rooms) { const d = r.door;
+        if (Math.hypot(p.x - d.x, p.z - d.z) < 0.62 && ix * d.nx + iz * d.nz < -0.6) { enterRoom(r); break; } } }
+      else { const r = curRoom(); if (r && p.z > r.z1 + 0.15) exitRoom(r); }
       // pasarela de la galeona: Pedro sube por la tabla inclinada
       onPlank = p.x > 1.95 && Math.abs(p.z + 31) < 0.6;
       p.y = onPlank ? clamp(0.61 + (p.x - 3.2) * 0.331, 0.03, 1.04) : 0;
@@ -1427,8 +1761,7 @@ function step() {
   } else { animPerson(pedro, false, t, dt); nearest = null; }
   if (S.mode === 'play' && !panel) updateGuard(dt);
   // zonas nuevas
-  if (S.mode === 'play') { const zn = zoneAt(pedro.position.x, pedro.position.z);
-    if (zn && !discovered.has(zn.id)) { discovered.add(zn.id); selZone = zn.id; toast('Nueva zona en el mapa: ' + zn.name); blip(880, 0.06, 'triangle'); } }
+  if (S.mode === 'play' && !S.inside) { const zn = zoneAt(pedro.position.x, pedro.position.z); if (zn) discover(zn.id); }
   // el marinero de guardia corre hasta la pasarela
   if (chase) { chase.t += dt; const g = centinela.g, k = Math.min(1, chase.t / 0.5);
     g.position.x = lerp(chase.from.x, chase.to.x, k); g.position.z = lerp(chase.from.z, chase.to.z, k);
@@ -1449,12 +1782,7 @@ function step() {
     ship.position.z = -31 - (go ** 1.6) * 0.6; ship.position.x = 7.2 + go * 0.25;
     camPos.lerp(new THREE.Vector3(-3, 6.5, -17), dt * 0.8); camLook.lerp(new THREE.Vector3(ship.position.x, 3, ship.position.z), dt * 2);
     if (S.mode === 'sail' && sailT > 7) showEnd();
-  } else {
-    // en pantallas altas (celular vertical) la cámara sube y mira más hacia abajo, estilo Pokémon
-    const tf = clamp((H / W - 0.75) / 1.4, 0, 1);
-    const target = new THREE.Vector3(pedro.position.x, 7.2 + 6 * tf, pedro.position.z + 9.5 - 2.5 * tf);
-    camPos.lerp(target, Math.min(1, dt * 6)); camLook.lerp(new THREE.Vector3(pedro.position.x, 1.0, pedro.position.z - 2.2 - 1.5 * tf), Math.min(1, dt * 6));
-  }
+  } else camFollow(Math.min(1, dt * 6));
   camera.position.copy(camPos); camera.lookAt(camLook); camera.updateMatrixWorld();
   if (GFX === 'hd') { sun.target.position.set(camLook.x, 0, camLook.z); sun.position.set(camLook.x - 12, 24, camLook.z + 10); }
   if (OG) { sun.target.position.set(...ogScene.look); sun.position.set(ogScene.look[0] + ogScene.sun[0], ogScene.sun[1], ogScene.look[2] + ogScene.sun[2]); }
@@ -1462,6 +1790,13 @@ function step() {
   renderer.render(scene, camera);
   hudAcc += dt; if (hudAcc > 1 / 15) { updateHud(hudAcc); hudAcc = 0; }
 }
+// en pantallas altas (celular vertical) la cámara sube y mira más hacia abajo, estilo Pokémon
+function camFollow(k) {
+  const tf = clamp((H / W - 0.75) / 1.4, 0, 1);
+  camPos.lerp(new THREE.Vector3(pedro.position.x, 7.2 + 6 * tf, pedro.position.z + 9.5 - 2.5 * tf), k);
+  camLook.lerp(new THREE.Vector3(pedro.position.x, 1.0, pedro.position.z - 2.2 - 1.5 * tf), k);
+}
+function snapCam() { camFollow(1); }
 // Escena de la vista previa: Pedro en el espigón mirando la galeona, al atardecer
 const ogScene = { cam: [-12, 5.2, -12.5], look: [-2.6, 4.6, -31], sun: [-22, 11, 16] };
 if (OG) {
@@ -1483,7 +1818,7 @@ if (OG) {
 scene.traverse((o) => { if (!o.isMesh) return; const m = [].concat(o.material)[0];
   if (m.isMeshBasicMaterial || m.transparent) return; o.castShadow = o !== water; o.receiveShadow = true; });
 loop();
-if (location.search.includes('debug')) Object.assign(window, { S, pedro, crates, npcs, say, dlg, startNight, guard, discovered, togglePanel, centinela, alguacil, collide, colliders, player, items, cat, talkPadre, talkCatalina, talkPescadero, talkMarinero, talkCapataz, talkRemedios, catalina, marinero, padre, capataz, remedios, pescadero });
+if (location.search.includes('debug')) Object.assign(window, { S, pedro, crates, npcs, say, dlg, startNight, guard, discovered, togglePanel, centinela, alguacil, collide, colliders, player, items, cat, talkPadre, talkCatalina, talkPescadero, talkMarinero, talkCapataz, talkRemedios, catalina, marinero, padre, capataz, remedios, pescadero, rooms, enterRoom, exitRoom, curRoom, boticario, mozo, mendigo, PAGES });
 </script>
 </body>
 </html>
